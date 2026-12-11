@@ -1,6 +1,6 @@
 # Carriage kit QA
 
-Generated 2026-12-12 00:45:02 in 0.2 s.
+Generated 2026-12-12 00:51:35 in 0.2 s.
 
 ## Dimensions
 
@@ -69,4 +69,7 @@ the floor/ceiling plane; everything else should be closed.
 - `Carriage.fbx`: assembled carriage, 1 unit = 1 m, -Z forward / Y up, triangulated, tangents on.
 - `Carriage_Modules.fbx`: repeatable modules, same settings.
 - Unity mapping: Blender X -> Unity X, Blender Y -> Unity -Z, Blender Z -> Unity Y.
+- In Unity the root node arrives with Rotation X = -90; that is Blender's Z-up to Unity Y-up
+  conversion on the root. Keep `bakeAxisConversion: 0`: the saved Unity scene overrides the
+  prefab root to the same -90 degrees. The world footprint is X +/-1.45, Z +/-7, floor Y=0.
 - Collisions, lighting, exterior backdrop, door leaves, camera and scene stay with the parent agent.

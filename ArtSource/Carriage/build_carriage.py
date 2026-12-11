@@ -691,7 +691,7 @@ def export_fbx(collection, path):
         global_scale=1.0,
         apply_unit_scale=True,
         apply_scale_options="FBX_SCALE_ALL",
-        use_space_transform=False,
+        use_space_transform=True,
         bake_space_transform=False,
         object_types={"EMPTY", "MESH"},
         use_mesh_modifiers=True,
@@ -849,6 +849,9 @@ def qa_report(objects, module_objects, mats, started):
     lines.append("- `Carriage.fbx`: assembled carriage, 1 unit = 1 m, -Z forward / Y up, triangulated, tangents on.")
     lines.append(f"- `Carriage_Modules.fbx`: repeatable modules, same settings.")
     lines.append("- Unity mapping: Blender X -> Unity X, Blender Y -> Unity -Z, Blender Z -> Unity Y.")
+    lines.append("- In Unity the root node arrives with Rotation X = -90; that is Blender's Z-up to Unity Y-up")
+    lines.append("  conversion on the root. Keep `bakeAxisConversion: 0`: the saved Unity scene overrides the")
+    lines.append("  prefab root to the same -90 degrees. The world footprint is X +/-1.45, Z +/-7, floor Y=0.")
     lines.append("- Collisions, lighting, exterior backdrop, door leaves, camera and scene stay with the parent agent.")
     lines.append("")
     with open(REPORT_OUT, "w", encoding="utf-8") as handle:
@@ -938,6 +941,11 @@ def render_views():
 
     scene.render.filepath = os.path.join(RENDER_DIR, "03_door_clock.png")
     add_camera((0.32, 4.25, 1.55), (0.0, 6.9, 1.75), lens=24)
+    bpy.ops.render.render(write_still=True)
+
+    # second end: confirms the clock, poster and door frame repeat symmetrically
+    scene.render.filepath = os.path.join(RENDER_DIR, "03b_door_clock_reverse.png")
+    add_camera((-0.32, -4.25, 1.55), (0.0, -6.9, 1.75), lens=24)
     bpy.ops.render.render(write_still=True)
 
     scene.render.filepath = os.path.join(RENDER_DIR, "04_seat_detail.png")

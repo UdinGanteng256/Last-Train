@@ -14,13 +14,13 @@
 | Pause and resume | Pass | Esc suspended train audio and resumed it. Esc on a memory returned to gameplay |
 | Ending and replay | Pass | Fourth door started the ending and piano. Replay reset chapter, active prop, position, ambience and music state |
 | Character and animation | Editor integration pass | Generic Avatar valid and three clip references connected. Editor screenshots show the recognizable silhouette and wardrobe. Final fidelity, Humanoid retargeting and a frame-by-frame deformation review remain open |
-| UI at 16:9 | Pass on captured frames | Title, memory, and ending text legible at 1920 × 1080. Smaller sizes and physical mouse clicks were not tested |
-| Editor errors and materials | Pass in rerun | Resolved import-axis and animation-controller setup errors. Captures showed no pink materials. Intermediate test-driver runs exposed input focus and timeout issues. The driver now retains focus during injected input. The corrected-scene driver reached the final cinematic and timed out before the credits assertion. Live pointer input then confirmed Credits and Replay. A longer driver timeout was added after this run.|
+| UI at 16:9 | Pass on captured frames | Title, memory, and ending text legible at 1920 × 1080. Live pointer clicks opened Credits and activated Replay. Smaller sizes were not tested |
+| Editor errors and materials | Pass in rerun | The final smoke test on the updated carriage FBX completed through replay with no assertion failures, blocking errors, or pink materials in the captured frames. The driver retained focus and completed within its extended timeout.|
 | Browser build, startup, performance, and ZIP | Deferred | User requested Editor playtest first. No Web export completed. Browser transfer, FPS, autoplay and hosting compatibility are unmeasured |
 
 ## Editor-only measurements
 
-The gameplay profiler sampled ten four-second windows on the corrected Editor scene. Observed gameplay ranged from **135.2 to 148.4 FPS**, **75 to 81 draw calls**, and **37,228 to 37,358 submitted triangles** at 1920 × 1080. These are Editor measurements. A full Web release benchmark remains open.
+The gameplay profiler sampled ten four-second windows with the updated carriage FBX. Observed gameplay ranged from **138.9 to 155.9 FPS**, **75 to 81 draw calls**, and **37,228 to 37,358 submitted triangles** at 1920 × 1080. These are Editor measurements. A full Web release benchmark remains open.
 
 The initial automated route took about one minute, including a deliberate locked-door detour. Real player pacing and the brief's five-to-eight-minute target still need manual validation. Audio source states were checked in play. A human listening and mix pass remains open.
 

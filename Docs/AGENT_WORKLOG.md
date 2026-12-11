@@ -33,3 +33,10 @@
 - First Editor smoke run completed the opening, locked-door check, all three memories, four phases, final cinematic and replay using the Input System's virtual keyboard. Visual review caught the carriage orientation issue. The corrected scene was reauthored in the live editor.
 - Corrected-scene game view passed the three memory interactions again and reached the cinematic. The test driver recorded ten Editor performance samples and captured four in-engine images. Timing cutoff stopped the driver near the final card; live pointer events then opened Credits and replayed to phase 1. Increased the driver time budget for future runs.
 - Kept the live Unity session running for hands-on play. The handoff contains the source project and Editor QA. Web export and browser QA are intentionally deferred.
+
+## Carriage export handoff
+
+- Stopped the OpenCode carriage run at the user's request. Antigravity ran as `gemini-4-hydrogen-high` and took over the FBX verification with one isolated Unity 6000.3.23f1 import comparison against `e663ef8`.
+- The updated FBX exports its axis correction on the root. The saved scene applies the same rotation as a prefab override. Both imports measured 2.90 × 2.72 × 14.00 m, matching the existing scene. The raw asset has 10,900 triangles. Unity imports 10,516 after dropping degenerate seat faces.
+- Inspected the newly rendered reverse-end clock image. Recorded the importer setting required by the existing scene in the source generator and its QA notes.
+- Reran the complete live Editor smoke test on the updated FBX. It passed menu, pause, the locked door, all three memories, the ending, and replay, then returned to the menu. Updated the Game View captures and Editor-only metrics in the QA report.
