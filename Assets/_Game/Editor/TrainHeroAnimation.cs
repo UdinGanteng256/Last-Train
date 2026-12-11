@@ -8,11 +8,26 @@ namespace LastTrainGame.Editor
 {
     internal static class TrainHeroAnimation
     {
-        public const string ModelPath = "Assets/_Game/Art/Hero/Yuna.fbx";
+        public const string ModelPath = "Assets/_Game/Art/YunaCinematic/YunaTripo.fbx";
 
         public static void ConfigureImport()
         {
             const string path = ModelPath;
+            const string atlasPath = "Assets/_Game/Art/YunaCinematic/AcceptedAtlas.png";
+            if (AssetImporter.GetAtPath(atlasPath) is TextureImporter textureImporter)
+            {
+                bool textureSettingsChanged = !textureImporter.sRGBTexture
+                    || textureImporter.maxTextureSize != 2048
+                    || textureImporter.textureCompression != TextureImporterCompression.Compressed
+                    || textureImporter.compressionQuality != 60
+                    || !textureImporter.mipmapEnabled;
+                textureImporter.sRGBTexture = true;
+                textureImporter.maxTextureSize = 2048;
+                textureImporter.textureCompression = TextureImporterCompression.Compressed;
+                textureImporter.compressionQuality = 60;
+                textureImporter.mipmapEnabled = true;
+                if (textureSettingsChanged) textureImporter.SaveAndReimport();
+            }
             if (AssetImporter.GetAtPath(path) is ModelImporter importer)
             {
                 ModelImporterClipAnimation[] definitions = importer.defaultClipAnimations;
@@ -23,9 +38,11 @@ namespace LastTrainGame.Editor
                 }
                 bool missingClips = definitions.Length > 0 && importer.clipAnimations.Length == 0;
                 bool missingAvatar = importer.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel;
+                bool wrongAnimationType = importer.animationType != ModelImporterAnimationType.Generic;
                 if (missingClips) importer.clipAnimations = definitions;
                 if (missingAvatar) importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                if (missingClips || missingAvatar) importer.SaveAndReimport();
+                if (wrongAnimationType) importer.animationType = ModelImporterAnimationType.Generic;
+                if (missingClips || missingAvatar || wrongAnimationType) importer.SaveAndReimport();
             }
         }
 
@@ -36,7 +53,8 @@ namespace LastTrainGame.Editor
             AnimationClip idle = Find(clips, "idle");
             AnimationClip walk = Find(clips, "walk");
             AnimationClip inspect = Find(clips, "inspect");
-            if (!idle || !walk) return;
+            if (!idle || !walk || !inspect)
+                throw new InvalidOperationException($"Tripo Yuna needs Idle, Walk, and Inspect clips. Imported: {string.Join(", ", clips.Select(clip => clip.name))}");
             const string controllerPath = "Assets/_Game/Animations/Yuna.controller";
             if (!AssetDatabase.IsValidFolder("Assets/_Game/Animations"))
                 AssetDatabase.CreateFolder("Assets/_Game", "Animations");

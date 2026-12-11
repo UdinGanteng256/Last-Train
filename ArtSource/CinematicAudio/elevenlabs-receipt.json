@@ -1,0 +1,52 @@
+{
+  "voice": "Lily (stock)",
+  "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+  "model": "eleven_multilingual_v2",
+  "account_credit_count_before": 1163,
+  "account_credit_count_after": 1163,
+  "measured_account_credit_delta": 0,
+  "results": [
+    {
+      "name": "YunaAwakening",
+      "status": "generated",
+      "request_id": "waSVYj3M9wUZszAPejw4",
+      "bytes": 18538
+    },
+    {
+      "name": "YunaFamiliarity",
+      "status": "generated",
+      "request_id": "1Imb8zCt2m2w5o7z95nH",
+      "bytes": 22613
+    },
+    {
+      "name": "YunaDenial",
+      "status": "generated",
+      "request_id": "rvScINvCLlTrIymtRVJr",
+      "bytes": 23554
+    },
+    {
+      "name": "YunaAcceptance",
+      "status": "generated",
+      "request_id": "BzJhhn2vT1tldCVoLu2Y",
+      "bytes": 34212
+    },
+    {
+      "name": "RailNight",
+      "status": "generated",
+      "request_id": null,
+      "bytes": 108817
+    },
+    {
+      "name": "MemoryChime",
+      "status": "generated",
+      "request_id": null,
+      "bytes": 25748
+    },
+    {
+      "name": "FinalDoor",
+      "status": "generated",
+      "request_id": null,
+      "bytes": 29510
+    }
+  ]
+}

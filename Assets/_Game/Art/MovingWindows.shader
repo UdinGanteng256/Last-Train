@@ -31,19 +31,36 @@ Shader "Last Train/Moving Windows"
                 return result;
             }
 
+            float Noise(float n)
+            {
+                return frac(sin(n * 19.83) * 4333.19);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
-                float y = saturate((input.pos.y - 0.68) / 1.8);
-                float x = input.pos.z * 0.83 - _Travel * 3.7;
-                float segment = floor(x);
-                float seed = frac(sin(segment * 14.37) * 131.17);
-                float skyline = step(y, seed * 0.48 + 0.12) * step(frac(x), 0.88);
-                float stripe = step(0.92, frac(x * 2.4)) * step(0.82, seed);
-                float railLamp = stripe * smoothstep(0.08, 0.17, y) * (1.0 - smoothstep(0.21, 0.41, y));
-                float farLight = step(0.91, frac(x * 0.45)) * (1.0 - smoothstep(0.03, 0.18, abs(y - 0.52)));
-                half3 sky = _SkyTint.rgb * (0.46 + y * 0.54);
-                sky = lerp(sky, sky * 0.27, skyline * 0.78);
-                sky += railLamp * _SkyTint.rgb * 1.35 + farLight * _SkyTint.rgb * 0.16;
+                float y = saturate((input.pos.y - 0.83) / 1.20);
+                float dawn = saturate((_SkyTint.r - _SkyTint.b) * 2.4);
+                float dark = saturate((_SkyTint.b - 0.02) * 3.1 + dawn);
+                float farX = input.pos.z * 0.68 + _Travel * 0.41;
+                float midX = input.pos.z * 0.95 + _Travel * 1.04;
+                float postX = input.pos.z * 0.26 + _Travel * 0.92;
+                float skyline = 0.17 + 0.34 * Noise(floor(farX));
+                half3 sky = _SkyTint.rgb * lerp(1.25, 0.48, y);
+                sky += dawn * half3(0.34, 0.16, 0.063) * exp(-5.3 * abs(y - 0.5));
+                half3 landscape = _SkyTint.rgb * (0.14 + dawn * 0.17);
+                sky = lerp(landscape, sky, smoothstep(skyline, skyline + 0.015, y));
+
+                float row = floor(y * 20);
+                float lit = step(0.76, Noise(floor(farX * 6) + row * 17.1));
+                lit *= step(0.38, frac(farX * 6)) * step(0.60, frac(y * 20));
+                lit *= step(0.11, y) * step(y + 0.025, skyline);
+                sky += lit * half3(0.68, 0.42, 0.19) * dark * (1.0 - dawn * 0.8);
+                float trees = 0.10 + 0.24 * Noise(floor(midX * 2.5));
+                sky = lerp(sky, landscape * 0.67, (1.0 - smoothstep(trees, trees + 0.035, y)) * 0.84);
+                float post = 1.0 - smoothstep(0.024, 0.049, abs(frac(postX) - 0.13));
+                sky = lerp(sky, landscape * 0.44, post * 0.94);
+                float lamp = exp(-110.0 * abs(frac(postX) - 0.28) - 48.0 * abs(y - 0.63));
+                sky += lamp * half3(1.0, 0.70, 0.36) * dark * (1.0 - dawn * 0.88);
                 return half4(sky, 1);
             }
             ENDHLSL

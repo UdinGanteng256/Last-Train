@@ -1,0 +1,5 @@
+[
+  {"command":"frame.create","params":{"name":"Last service · Title","width":1280,"height":720,"x":0,"y":0,"props":{"fill":"#101525"}}},
+  {"command":"frame.create","params":{"name":"Familiarity · Photograph","width":1280,"height":720,"x":1400,"y":0,"props":{"fill":"#272631"}}},
+  {"command":"frame.create","params":{"name":"Acceptance · Reach out","width":1280,"height":720,"x":2800,"y":0,"props":{"fill":"#3e3440"}}}
+]

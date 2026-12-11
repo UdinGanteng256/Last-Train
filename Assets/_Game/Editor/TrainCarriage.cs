@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -74,7 +75,14 @@ namespace LastTrainGame.Editor
                 for (int side = -1; side <= 1; side += 2)
                     Box(procedural, "End wall", new Vector3(side * 1.008f, 1.30f, z), new Vector3(0.90f, 2.6f, 0.15f), wall);
                 Box(procedural, "Door lintel", new Vector3(0, 2.37f, z), new Vector3(1.15f, 0.45f, 0.18f), metal);
-                Box(root, "End collision", new Vector3(0, 1.12f, z), new Vector3(2.9f, 2.3f, 0.17f), null, true);
+                if (end < 0)
+                    Box(root, "Entrance collision", new Vector3(0, 1.12f, z), new Vector3(2.9f, 2.3f, 0.17f), null, true);
+                else
+                {
+                    game.finalBarrier = Box(root, "Exit collision", new Vector3(0, 1.12f, z), new Vector3(1.05f, 2.3f, 0.17f), null, true).GetComponent<Collider>();
+                    for (int side = -1; side <= 1; side += 2)
+                        Box(root, "Exit jamb collision", new Vector3(side * 1.008f, 1.12f, z), new Vector3(0.96f, 2.3f, 0.26f), null, true);
+                }
                 Box(root, "Door threshold", new Vector3(0, 0.014f, z - end * 0.24f), new Vector3(1.20f, 0.019f, 0.22f), silver);
                 Transform a = DoorLeaf(-1, z, dark, silver, trim);
                 Transform b = DoorLeaf(1, z, dark, silver, trim);
@@ -90,16 +98,26 @@ namespace LastTrainGame.Editor
             game.beacon = Box(root, "Interaction marker", Vector3.zero, Vector3.one, alert).transform;
             game.beacon.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
-            var skyMaterial = new Material(Shader.Find("Last Train/Moving Windows"));
-            MaterialAsset(skyMaterial, "Passing exterior");
+            var skyMaterial = MaterialAsset(new Material(Shader.Find("Last Train/Moving Windows")), "Passing exterior");
             var sky = new GameObject("Passing exterior · shared contrast").transform;
             game.outside = Box(sky, "West skyline", new Vector3(-1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 30), skyMaterial).GetComponent<Renderer>();
             Renderer east = Box(sky, "East skyline", new Vector3(1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 30), skyMaterial).GetComponent<Renderer>();
             game.outside = CombineSky(sky, game.outside, east, skyMaterial);
-            Box(root, "Sunrise beyond vestibule", new Vector3(0, 1.28f, 7.15f), new Vector3(1.4f, 2.6f, 0.09f), Mat("Sunrise portal", "#f6d3a3", true));
+            Box(root, "Vestibule walkway", new Vector3(0, -0.115f, 7.44f), new Vector3(1.40f, 0.23f, 0.98f), floor, true);
+            Box(root, "Sunrise beyond vestibule", new Vector3(0, 1.28f, 7.90f), new Vector3(1.7f, 2.6f, 0.09f), Mat("Sunrise portal", "#f6dbb5", true));
+            game.sunriseLight = Child(root, "Returning daylight", new Vector3(0.04f, 1.68f, 7.30f)).gameObject.AddComponent<Light>();
+            game.sunriseLight.type = LightType.Point;
+            game.sunriseLight.color = ColorOf("#ffd1a0");
+            game.sunriseLight.range = 4.2f;
+            game.sunriseLight.intensity = 0;
+            game.sunriseLight.shadows = LightShadows.None;
 
             if (finalArt) ImportCarriage();
             AuthorPlayer(game);
+            game.handPhone = Box(game.character, "Yuna’s phone", new Vector3(0.16f, 1.04f, 0.27f), new Vector3(0.071f, 0.143f, 0.019f), dark);
+            game.handPhone.transform.localRotation = Quaternion.Euler(-28, 0, -14);
+            Box(game.handPhone.transform, "Phone display", new Vector3(0, 0, -0.51f), new Vector3(0.80f, 0.84f, 0.04f), Mat("Final phone screen", "#d2d9e7", true));
+            game.handPhone.SetActive(false);
             AuthorPhases(game, wall, dark, alert);
             AuthorLighting(game);
         }
@@ -202,7 +220,7 @@ namespace LastTrainGame.Editor
             motor.minMoveDistance = 0;
             game.motor = motor;
             game.character = Child(player.transform, "Character visual", Vector3.zero);
-            GameObject hero = finalArt ? AssetDatabase.LoadAssetAtPath<GameObject>(Art + "Hero/Yuna.fbx") : null;
+            GameObject hero = finalArt ? AssetDatabase.LoadAssetAtPath<GameObject>(TrainHeroAnimation.ModelPath) : null;
             if (hero)
             {
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(hero);
@@ -250,19 +268,27 @@ namespace LastTrainGame.Editor
 
         private void SetupImportedHero(LastTrain game, GameObject visual)
         {
+            bool isTripo = TrainHeroAnimation.ModelPath.Contains("YunaCinematic", StringComparison.Ordinal);
+            Texture tripoAtlas = isTripo
+                ? AssetDatabase.LoadAssetAtPath<Texture>(Art + "YunaCinematic/AcceptedAtlas.png") : null;
+            if (isTripo && !tripoAtlas)
+                throw new InvalidOperationException("The accepted Tripo atlas is missing from Assets/_Game/Art/YunaCinematic/AcceptedAtlas.png.");
             foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>())
             {
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.shadowCastingMode = ShadowCastingMode.On;
+                renderer.receiveShadows = true;
                 Material[] slots = renderer.sharedMaterials;
                 for (int i = 0; i < slots.Length; i++)
                 {
                     if (!slots[i]) continue;
                     string section = slots[i].name.Contains("Body") ? "Body"
                         : slots[i].name.Contains("Outfit") ? "Outfit" : "Hair";
-                    var texture = AssetDatabase.LoadAssetAtPath<Texture>($"{Art}Hero/Textures/T_Yuna_{section}_BaseColor.png");
+                    var texture = isTripo ? slots[i].mainTexture ? slots[i].mainTexture : tripoAtlas
+                        : AssetDatabase.LoadAssetAtPath<Texture>($"{Art}Hero/Textures/T_Yuna_{section}_BaseColor.png");
                     Color color = texture ? Color.white : slots[i].HasProperty("_Color") ? slots[i].color : Color.white;
                     var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
-                    material.SetFloat("_Smoothness", section == "Hair" ? 0.23f : 0.18f);
+                    material.name = "Yuna " + slots[i].name;
+                    material.SetFloat("_Smoothness", isTripo ? 0.22f : section == "Hair" ? 0.23f : 0.18f);
                     material.mainTexture = texture ? texture : slots[i].mainTexture;
                     slots[i] = MaterialAsset(material, "Yuna " + slots[i].name);
                 }
@@ -278,7 +304,9 @@ namespace LastTrainGame.Editor
             var light = new GameObject("Carriage wash").AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.55f;
-            light.shadows = LightShadows.None;
+            light.shadows = LightShadows.Soft;
+            light.shadowBias = 0.04f;
+            light.shadowNormalBias = 0.25f;
             light.transform.rotation = Quaternion.Euler(55, -37, 0);
             game.carriageLight = light;
 
@@ -302,7 +330,10 @@ namespace LastTrainGame.Editor
             Box(ticket.transform, "Ticket fare mark", new Vector3(0.22f, 0.52f, -0.23f), new Vector3(0.19f, 0.06f, 0.10f), alert);
 
             var photo = Box(root, "Instant photograph", new Vector3(finalArt ? -0.86f : -0.76f, finalArt ? 0.485f : 0.562f, finalArt ? 0.61f : 0.03f), new Vector3(0.228f, 0.028f, 0.218f), Mat("Photo paper", "#efe4d6"));
-            Texture photoTexture = finalArt ? AssetDatabase.LoadAssetAtPath<Texture>(Art + "Memory/Photo.png") : null;
+            Texture photoTexture = finalArt
+                ? AssetDatabase.LoadAssetAtPath<Texture>(Art + "Memory/PlatformPhoto.png")
+                    ?? AssetDatabase.LoadAssetAtPath<Texture>(Art + "Memory/Photo.png")
+                : null;
             if (photoTexture)
             {
                 var image = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { mainTexture = photoTexture };
@@ -329,10 +360,10 @@ namespace LastTrainGame.Editor
 
             game.phases = new[]
             {
-                Phase("Awakening", "ticket", ticket, "One way home.\nThe date has worn away.", "I was supposed to go home.", "#a8b9ea", "#273c6b", 0.25f),
-                Phase("Familiarity", "photograph", photo, "Mom was waiting on the platform.\nShe always arrived first.", "I kept saying there would be another time.", "#e2d0cc", "#644e6b", 0.20f),
-                Phase("Denial", "phone", phone, "You don't have to rush. Just take care of yourself. Come home whenever you can.", "I wish I had answered.", "#828bb2", "#171a2b", 0.08f),
-                Phase("Acceptance", "", null, "", "I'll keep going, Mom.", "#ffdcaa", "#dca984", 0.015f)
+                Phase("Awakening", "ticket", ticket, "Last spring. On the back, in Mom’s handwriting: Keep this side dry.", "I meant to come home.", "#a8b9ea", "#304a7c", 0.30f),
+                Phase("Familiarity", "photograph", photo, "A crease runs through the photograph. I’m squinting. Mom’s still holding the bento bag.", "You always got there first.", "#ebc6b0", "#72506a", 0.20f),
+                Phase("Denial", "phone", phone, "Take your time. When you get home, send me ‘I’m home.’ That’s enough.", "I thought I had more time.", "#727caa", "#080e20", 0.11f),
+                Phase("Acceptance", "", null, "", "When I get home, I’ll call someone I miss.", "#ffe0b9", "#dca478", 0.035f)
             };
         }
 

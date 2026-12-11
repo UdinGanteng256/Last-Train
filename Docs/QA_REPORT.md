@@ -1,34 +1,42 @@
-# The Last Train · Unity Editor playtest
+# The Last Train · Unity Editor QA
 
-**Milestone:** Editor playtest, 0.1.0 development snapshot
-**Environment:** Unity 6000.3.23f1, URP 17.3.0, Apple Silicon MacBook Air (MacBookAir10,1), macOS 26.5.1, Game View 1920 × 1080.
+**Milestone:** Cinematic pass, Editor playtest
+**Environment:** Unity 6000.3.23f1, URP 17.3.0, MacBookAir10,1, 1920 × 1080 Game View.
 
 ## Results
 
-| Check | Result | Evidence |
+| Area | Result | Evidence |
 |---|---|---|
-| Main menu and sound toggle | Pass | Title appeared, sound toggled on and off for all three AudioSources, then E boarded |
-| Movement and camera | Pass in the tested route | Virtual keyboard walked the aisle in both directions. Captures showed the in-car view, memory framing and ending profile after the import-axis correction. Continuous camera jitter review was not run |
-| Required memories | Pass | Ticket, photograph and phone each opened the right text. Movement stayed locked in the overlay. Completed memories did not reopen |
-| Locked doors and progression | Pass | Exit rejected E before the ticket was read. Phases advanced in sequence and reset Yuna to the entrance. Old memory props disabled |
-| Pause and resume | Pass | Esc suspended train audio and resumed it. Esc on a memory returned to gameplay |
-| Ending and replay | Pass | Fourth door started the ending and piano. Replay reset chapter, active prop, position, ambience and music state |
-| Character and animation | Editor integration pass | Generic Avatar valid and three clip references connected. Editor screenshots show the recognizable silhouette and wardrobe. Final fidelity, Humanoid retargeting and a frame-by-frame deformation review remain open |
-| UI at 16:9 | Pass on captured frames | Title, memory, and ending text legible at 1920 × 1080. Live pointer clicks opened Credits and activated Replay. Smaller sizes were not tested |
-| Editor errors and materials | Pass in rerun | The final smoke test on the updated carriage FBX completed through replay with no assertion failures, blocking errors, or pink materials in the captured frames. The driver retained focus and completed within its extended timeout.|
-| Browser build, startup, performance, and ZIP | Deferred | User requested Editor playtest first. No Web export completed. Browser transfer, FPS, autoplay and hosting compatibility are unmeasured |
+| Complete loop and replay | Pass in automated Editor Play Mode | Unity Input System virtual keyboard completed menu, boarding, pause/resume, locked-door check, three memory interactions, phase doors, final Reach out action, walk to epilogue, credits and replay. The route ended back at the menu. |
+| Tripo Yuna integration | Pass for current Generic rig | Valid Generic Avatar; Idle, Walk and Inspect clips assigned; 24,797 imported vertices, one material and a texture; animated renderer bounds are 1.84 m high. The source model's authored height is about 1.68 m. |
+| Character and presentation | Pass with visual polish remaining | Identity anchors are visible in the captured shots: platinum ponytail and bangs, lavender ribbed sweater, dark slit skirt, stockings, boots and left-ear jewelry. |
+| Moving train exterior | Pass in Editor capture | Scrolling skyline and lights are visible through the carriage windows; the ending shifts to warm sunrise. |
+| Narrative and interaction | Pass in automated route | Ticket, photograph and phone open their chapter text. The last door waits for a separate Reach out choice. Yuna's subtitle and the epilogue appear before replay. |
+| UI and input | Pass at 16:9 in tested route | Mouse opened Credits and Replay in the earlier visual QA; the latest route confirmed keyboard interaction and replay. Smaller aspect ratios and a full accessibility pass remain open. |
+| Audio wiring | Pass for source/mixer presence | Rail, cue, music and voice sources are routed through chapter mixer snapshots. Menu mute controls all sources. Human listening and final dialogue/music mix review remain open. |
+| WebGL build and runtime | Deferred | Per the user's instruction, no WebGL export or browser build was made. WebGL startup, performance, browser audio and package size remain unmeasured. |
 
-## Editor-only measurements
+## Editor measurements
 
-The gameplay profiler sampled ten four-second windows with the updated carriage FBX. Observed gameplay ranged from **138.9 to 155.9 FPS**, **75 to 81 draw calls**, and **37,228 to 37,358 submitted triangles** at 1920 × 1080. These are Editor measurements. A full Web release benchmark remains open.
+Latest observed gameplay samples were approximately **132–142 FPS**, **about 74 draw calls**, and **114,460–114,584 submitted triangles** at 1920 × 1080. These are Editor-only measurements; they do not establish WebGL performance. The higher triangle count includes the detailed Tripo character and its shadow rendering.
 
-The initial automated route took about one minute, including a deliberate locked-door detour. Real player pacing and the brief's five-to-eight-minute target still need manual validation. Audio source states were checked in play. A human listening and mix pass remains open.
+## Visual QA captures
 
-## Captures from Unity Game View
+- [Main menu](CinematicScreenshots/01-menu.png)
+- [Awakening](CinematicScreenshots/02-awakening.png)
+- [Photograph memory](CinematicScreenshots/03-photograph.png)
+- [Reach out choice](CinematicScreenshots/04-reach-out.png)
+- [Acceptance](CinematicScreenshots/05-acceptance.png)
+- [Sunrise](CinematicScreenshots/06-sunrise.png)
+- [Epilogue](CinematicScreenshots/07-epilogue.png)
 
-- [Title](Screenshots/01-menu.png)
-- [Awakening](Screenshots/02-awakening.png)
-- [Photograph](Screenshots/03-photograph.png)
-- [Sunrise](Screenshots/04-sunrise.png)
+The run is reproducible from The Last Train → Run Play Mode smoke test with the Last Train scene active. The automation injects keyboard events through Unity's Input System and records per-assertion results in the Editor Console. It is an automated gameplay route, not a human play session.
 
-Reproduce via **The Last Train → Run Play Mode smoke test** with the Last Train scene active. The smoke test injects keyboard state through the same Input System used by the game and records the state assertions in the Editor console.
+## Remaining QA and polish
+
+- Run a fresh-player session with natural pacing; the automated route is much shorter than the brief's five-to-eight-minute target.
+- Listen to every voice line, cue, ambience and BGM transition in Unity; check dialogue ducking, levels and chapter snapshot changes by ear.
+- Review at smaller resolutions and wider/taller aspect ratios.
+- Inspect the Reach out pose and close-up hair strands. The reaching arm is intentional, but thin ponytail strands cross close to the torso in some frames.
+- Build and benchmark WebGL only after the Editor milestone is accepted.
+- Unity logged SceneView/ShortcutManager NullReferenceException messages during editor repaint. The automated gameplay route had no failed assertions or game-code errors; the stack traces point to Unity Editor SceneView internals. Investigate if they recur outside this run.

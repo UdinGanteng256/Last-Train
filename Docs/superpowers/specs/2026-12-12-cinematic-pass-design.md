@@ -46,3 +46,11 @@ Use FigCraft CLI for an editable design and exports. The timestamp and restraine
 - FigCraft design is editable and the Unity UI remains legible at 1280 × 720 and 1920 × 1080. Keyboard, mouse and controller focus reach essential controls.
 - Run the complete Editor smoke test, then have Gemini 4 Neon medium simulate a fresh player and distinguish live input from automated checks and inspection. Record actual images, audio rights/usage and Unity results.
 - Keep Web export outside this milestone.
+
+## Approved production additions
+
+Awakening is confusion and isolation with blue light and dominant rails. Familiarity is warmth and nostalgia through the photo. Denial is regret and loneliness with dark windows, sparse sound and Yuna's line. Acceptance is hope and resolution with the first daylight on her face. Preserve ambiguity about what happened to her mother.
+
+At the last door, show Yuna holding the existing phone and wait on a single Reach out action. The 15-second cinematic reserve is divided into decision (0–4), voice and expression (4–9), and an open doorway and player-controlled departure (9–15). The hold and departure can extend for the player. Reveal “Not everything can wait until tomorrow.” on black and then the title. Use a reusable establishing shot, exploration camera, object insert, and one close-up in Acceptance.
+
+Apply restrained idle breathing, automatic blinking, interaction look direction, bone-driven ponytail and earring motion, and reliable heel contact where the rig permits. Limit extra expressions to neutral, melancholic, and relieved. Use framing and body language when facial geometry cannot support a clean deformation. Use chapter-based mixing and voice ducking. The FigCraft menu uses Japanese cinematic minimalism, live Unity text and focus, and the existing train as its backdrop.

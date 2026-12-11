@@ -51,27 +51,40 @@ namespace LastTrainGame.Editor
         {
             game.trainAudio = Source(game.transform, "Rail ambience", true, 0.25f);
             game.cues = Source(game.transform, "Interaction cues", false, 0.80f);
-            game.music = Source(game.transform, "Sunrise motif", false, 0.60f);
+            game.music = Source(game.transform, "Sunrise motif", false, 0.50f);
+            game.voice = Source(game.transform, "Yuna dialogue", false, 0.92f);
             if (!finalArt) return;
-            game.trainAudio.clip = Audio("Train");
-            game.music.clip = Audio("Sunrise");
-            game.footstep = Audio("Footstep");
-            game.door = Audio("Door");
-            game.confirm = Audio("Click");
+            game.trainAudio.clip = Audio("Cinematic/RailNight.mp3", false) ?? Audio("Train.wav");
+            game.music.clip = Audio("Cinematic/LyraEnding.wav", false) ?? Audio("Sunrise.wav");
+            game.footstep = Audio("Footstep.wav");
+            game.door = Audio("Cinematic/FinalDoor.mp3") ?? Audio("Door.wav");
+            game.confirm = Audio("Click.wav");
+            game.chime = Audio("Cinematic/MemoryChime.mp3");
+            string[] lines = { "Awakening", "Familiarity", "Denial", "Acceptance" };
+            for (int i = 0; i < lines.Length; i++)
+                game.phases[i].dialogue = Audio($"Cinematic/Yuna{lines[i]}.mp3");
+            TrainMix.Author(game);
         }
 
-        private static AudioClip Audio(string name)
+        private static AudioClip Audio(string name, bool forceMono = true)
         {
-            string path = $"Assets/_Game/Audio/{name}.wav";
+            string path = $"Assets/_Game/Audio/{name}";
             if (AssetImporter.GetAtPath(path) is AudioImporter importer)
             {
                 AudioImporterSampleSettings settings = importer.defaultSampleSettings;
-                settings.compressionFormat = AudioCompressionFormat.Vorbis;
-                settings.quality = 0.57f;
-                settings.loadType = AudioClipLoadType.DecompressOnLoad;
-                importer.defaultSampleSettings = settings;
-                importer.forceToMono = true;
-                importer.SaveAndReimport();
+                var loadType = name.EndsWith("LyraEnding.wav", StringComparison.Ordinal)
+                    ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+                if (settings.compressionFormat != AudioCompressionFormat.Vorbis
+                    || !Mathf.Approximately(settings.quality, 0.57f) || settings.loadType != loadType
+                    || importer.forceToMono != forceMono)
+                {
+                    settings.compressionFormat = AudioCompressionFormat.Vorbis;
+                    settings.quality = 0.57f;
+                    settings.loadType = loadType;
+                    importer.defaultSampleSettings = settings;
+                    importer.forceToMono = forceMono;
+                    importer.SaveAndReimport();
+                }
             }
             return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
         }

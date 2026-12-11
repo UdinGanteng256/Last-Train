@@ -28,18 +28,22 @@ namespace LastTrainGame.Editor
 
             game.menu = Full(ui.transform, "Main menu");
             Curtain(game.menu.transform, 0.34f);
-            var sheet = Panel(game.menu.transform, "Journey card", 72, 132, 475, 449, Night);
-            Panel(sheet, "Lavender rule", 30, 31, 48, 2, Lilac);
-            Label(sheet, "THE LAST TRAIN", 30, 55, 425, 94, 48, Ink, TextAnchor.MiddleLeft, true);
-            Label(sheet, "The clock stopped at midnight.\nThere's still one journey left.", 33, 151, 400, 61, 24, Muted, TextAnchor.UpperLeft);
-            game.playButton = Action(sheet, "Board the train", 33, 247, 399, game.Begin, true);
-            var audio = Action(sheet, "Sound  /  On", 33, 301, 191, game.ToggleAudio);
+            var sheet = Panel(game.menu.transform, "Last service", 72, 127, 487, 465, WithAlpha(Night, 0.95f));
+            Label(sheet, "00:00     /     THE LAST SERVICE", 33, 22, 405, 29, 16, Lilac, TextAnchor.MiddleLeft, true);
+            Panel(sheet, "Lavender rule", 33, 59, 99, 1, Lilac);
+            Label(sheet, "The Last Train", 30, 66, 425, 83, 57, Ink, TextAnchor.MiddleLeft, true);
+            Label(sheet, "Some things cannot wait.", 33, 157, 405, 43, 24, Muted, TextAnchor.UpperLeft);
+            game.playButton = Action(sheet, "Begin journey", 33, 224, 421, game.Begin, true);
+            var audio = Action(sheet, "Sound  /  On", 33, 282, 194, game.ToggleAudio);
             game.menuAudioText = audio.GetComponentInChildren<Text>();
-            Action(sheet, "Credits", 239, 301, 193, game.OpenCredits);
-            Label(sheet, "WASD / arrows   Move     E   Interact     Esc   Pause", 33, 385, 403, 24, 17, Muted, TextAnchor.MiddleLeft);
+            game.menuMotionText = Action(sheet, "Motion  /  Full", 242, 282, 212, game.ToggleMotion).GetComponentInChildren<Text>();
+            Action(sheet, "Credits", 33, 335, 421, game.OpenCredits);
+            Label(sheet, "WASD / arrows   Move     E   Interact     Esc   Pause", 33, 403, 429, 27, 17, Muted, TextAnchor.MiddleLeft);
 
             game.hud = Full(ui.transform, "Ride HUD");
             var chapter = Panel(game.hud.transform, "Chapter tab", 33, 29, 217, 39, WithAlpha(Night, 0.86f));
+            chapter.anchorMin = chapter.anchorMax = new Vector2(0, 1);
+            chapter.anchoredPosition = new Vector2(33, -29);
             game.chapterText = Label(chapter, "", 14, 1, 191, 37, 17, Lilac, TextAnchor.MiddleLeft, true);
             var prompt = Label(game.hud.transform, "", 350, 625, 580, 45, 23, Ink, TextAnchor.MiddleCenter, true);
             var shadow = prompt.gameObject.AddComponent<Shadow>();
@@ -55,7 +59,7 @@ namespace LastTrainGame.Editor
             game.memoryText = Label(memory, "", 37, 101, 478, 126, 30, Ink, TextAnchor.UpperLeft);
             game.reactionText = Label(memory, "", 37, 299, 491, 60, 23, Muted, TextAnchor.LowerLeft);
             game.reactionText.fontStyle = FontStyle.Italic;
-            var picture = Rect(memory, "Family photo", 388, 145, 140, 140);
+            var picture = Rect(memory, "Family photo", 347, 108, 185, 147);
             game.memoryPhoto = picture.gameObject.AddComponent<RawImage>();
             game.memoryPhoto.raycastTarget = false;
             game.continueButton = Action(memory, "Continue    E", 37, 382, 500, game.CloseMemory, true);
@@ -66,8 +70,9 @@ namespace LastTrainGame.Editor
             Label(pausa, "Paused", 38, 32, 385, 76, 49, Ink, TextAnchor.MiddleLeft, true);
             game.resumeButton = Action(pausa, "Resume", 38, 128, 388, game.Resume, true);
             game.pauseAudioText = Action(pausa, "Sound  /  On", 38, 183, 388, game.ToggleAudio).GetComponentInChildren<Text>();
-            Action(pausa, "Restart journey", 38, 238, 388, game.Begin);
-            Action(pausa, "Main menu", 38, 293, 388, game.OpenMenu);
+            game.pauseMotionText = Action(pausa, "Motion  /  Full", 38, 230, 388, game.ToggleMotion).GetComponentInChildren<Text>();
+            Action(pausa, "Restart journey", 38, 277, 388, game.Begin);
+            Action(pausa, "Main menu", 38, 324, 388, game.OpenMenu);
 
             game.credits = Full(ui.transform, "Credits overlay");
             Curtain(game.credits.transform, 0.66f);
@@ -76,8 +81,13 @@ namespace LastTrainGame.Editor
             Label(credits, "Original character design  /  supplied reference\n\nGame and story  /  The Last Train project\nArt and audio  /  original project assets", 42, 131, 510, 153, 22, Muted, TextAnchor.UpperLeft);
             game.backButton = Action(credits, "Back", 40, 332, 516, game.CloseCredits, true);
 
+            game.decision = Full(ui.transform, "Reach out");
+            var reach = Panel(game.decision.transform, "Phone action", 477, 596, 326, 72, WithAlpha(Night, 0.94f));
+            game.reachButton = Action(reach, "Reach out     E", 15, 14, 296, game.ReachOut, true);
+
             game.ending = Full(ui.transform, "Ending subtitle");
-            game.endingText = Label(game.ending.transform, "", 322, 578, 636, 64, 32, Ink, TextAnchor.MiddleCenter);
+            var subtitle = Panel(game.ending.transform, "Subtitle scrim", 278, 575, 724, 75, WithAlpha(Night, 0.83f));
+            game.endingText = Label(subtitle, "", 16, 0, 692, 75, 29, Ink, TextAnchor.MiddleCenter);
             var subtitleShadow = game.endingText.gameObject.AddComponent<Shadow>();
             subtitleShadow.effectColor = Night;
             subtitleShadow.effectDistance = new Vector2(2, -2);
@@ -98,6 +108,14 @@ namespace LastTrainGame.Editor
             game.fade.alpha = 0;
             game.fade.interactable = false;
             game.fade.blocksRaycasts = false;
+            game.epilogue = Full(ui.transform, "Epilogue");
+            Curtain(game.epilogue.transform, 1);
+            Label(game.epilogue.transform, "Not everything can wait until tomorrow.", 230, 288, 820, 57, 31, Ink, TextAnchor.MiddleCenter);
+            Text finalTitle = Label(game.epilogue.transform, "T H E   L A S T   T R A I N", 230, 366, 820, 48, 24, Lilac, TextAnchor.MiddleCenter);
+            game.epilogueTitle = finalTitle.gameObject.AddComponent<CanvasGroup>();
+            game.epilogueTitle.alpha = 0;
+            game.epilogue.SetActive(false);
+            game.decision.SetActive(false);
             game.hud.SetActive(false);
             game.memory.SetActive(false);
             game.pause.SetActive(false);
@@ -176,7 +194,7 @@ namespace LastTrainGame.Editor
             swatch.normalColor = primary ? Lilac : Cell;
             swatch.highlightedColor = primary ? TrainCarriage.ColorOf("#efe1ff") : TrainCarriage.ColorOf("#4a526e");
             swatch.pressedColor = primary ? TrainCarriage.ColorOf("#b39bce") : TrainCarriage.ColorOf("#3a4360");
-            swatch.selectedColor = primary ? TrainCarriage.ColorOf("#f1e5fb") : TrainCarriage.ColorOf("#60698a");
+            swatch.selectedColor = primary ? TrainCarriage.ColorOf("#f3e7cb") : TrainCarriage.ColorOf("#596386");
             button.colors = swatch;
             button.targetGraphic = rect.GetComponent<Image>();
             Label(rect, label, 10, 0, width - 20, 43, 20, primary ? Night : Ink, TextAnchor.MiddleCenter, true);
