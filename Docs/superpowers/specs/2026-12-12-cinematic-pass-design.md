@@ -31,6 +31,13 @@ Make forward travel apparent through at least two exterior layers. Near lamps, t
 
 Use FigCraft CLI for an editable design and exports. The timestamp and restrained signage establish the visual vocabulary. Prioritize the main menu, prompts, memory and subtitle layout, pause settings, and ending card. Implement the interface as live Unity controls and text. Preserve keyboard and mouse navigation, add a visible controller focus state and reliable return from subpanels, maintain safe margins, and check subtitle contrast against both night and dawn. Use small directional transitions for feedback with an accessible reduced-motion path.
 
+## Baseline QA findings to address
+
+- Unity currently serializes the exterior renderer with an empty material slot after re-authoring. Keep the asset returned by the material helper, validate the slot after a second authoring pass, and integrate the travel offset over time so speed changes preserve parallax continuity.
+- Check the final camera path against aisle poles. Hide the interaction marker during memories, transitions, and the ending. Give the sunrise a visible effect on Yuna and the vestibule.
+- Keep the photo, its caption, and the subtitles on separate readable areas. Test an explicit focus indicator and confirm that activating a focused menu button runs its own action.
+- Capture the menu before boarding. In the baseline, both PNGs labeled Menu and Awakening show gameplay. The baseline reviewer inspected captures and code and simulated the player journey without a live controller session.
+
 ## Acceptance
 
 - The new character resembles the supplied sheet in front, side, and gameplay views and can idle, walk, inspect, and replay without obvious clipping or lost materials.
