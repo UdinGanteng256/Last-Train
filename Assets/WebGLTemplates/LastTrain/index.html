@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Last Train</title>
+<style>
+* { box-sizing: border-box }
+html, body { margin: 0; width: 100%; height: 100%; background: #0d101a; color: #edeaf4; }
+body { display: grid; place-items: center; font: 15px system-ui, sans-serif; }
+main { position: relative; width: min(100vw, 177.7778vh); aspect-ratio: 16/9; background: #171b29; }
+canvas { width: 100%; height: 100%; display: block; outline: none; }
+#load { position: absolute; inset: 0; display: grid; place-content: center; gap: 18px; text-align: center; background: #171b29; }
+#load[hidden] { display: none; }
+h1 { margin: 0; font: normal clamp(28px, 6vw, 68px) Georgia, serif; }
+progress { width: min(240px, 65vw); height: 8px; margin: auto; accent-color: #b7a4e0; }
+</style>
+</head>
+<body>
+<main>
+<canvas id="game" width="1280" height="720" tabindex="0" aria-label="The Last Train game"></canvas>
+<div id="load" role="status"><h1>The Last Train</h1><progress aria-label="Loading" max="1" value="0"></progress></div>
+</main>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+const canvas = document.querySelector("#game");
+const load = document.querySelector("#load");
+const progress = load.querySelector("progress");
+createUnityInstance(canvas, {
+  dataUrl: "Build/{{{ DATA_FILENAME }}}",
+  frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+  codeUrl: "Build/{{{ CODE_FILENAME }}}",
+  streamingAssetsUrl: "StreamingAssets",
+  companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+  productName: "The Last Train",
+  productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+  devicePixelRatio: 1
+}, value => { progress.value = value; }).then(() => {
+  load.hidden = true;
+  canvas.focus();
+}).catch(error => {
+  progress.remove();
+  load.append("The game could not load. Refresh to retry.");
+  console.error(error);
+});
+</script>
+</body>
+</html>

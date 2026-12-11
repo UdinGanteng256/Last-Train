@@ -142,3 +142,7 @@ crashlytics-build.properties
 *.blend[0-9]*
 /.env
 /.env.*
+
+# Local Python bytecode
+__pycache__/
+*.py[cod]
