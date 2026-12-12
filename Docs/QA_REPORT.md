@@ -1,5 +1,17 @@
 # The Last Train · Unity Editor QA
 
+## Modular Yuna · Unity 6000.3.23f1 · 1920 × 1080
+
+**Automated Editor route passed.** 44 checks plus the loop completion marker. See the [filtered final run](ModularScreenshots/PlayMode.txt) and [13 Game View captures](ModularScreenshots/). Reproduce with The Last Train → Run Play Mode smoke test from the saved game scene.
+
+- Unity imported a valid Generic Avatar, three clips and three textured slots including Hosiery. The test confirmed Walk during traversal and advancing window scroll. [Stride](ModularScreenshots/02b-stride.png)
+- Virtual keyboard input covered boarding, pause, locked exit, the ticket, photograph and phone, all chapter transitions, Reach out with selection cleared, and walking through the doorway. The audio toggle used a direct button callback. [Decision](ModularScreenshots/04-reach-out.png)
+- The phone is attached to PhoneGrip. The camera faced the open doorway before movement resumed. The epilogue led to the end card and replay restored the entrance, active prop, barrier and audio state. [Exit](ModularScreenshots/06-sunrise.png) · [Replay](ModularScreenshots/08-replay.png)
+- The FBX has 23,856 triangles. Idle and Walk loop endpoints matched after reimport. The default 1 mm check flagged 31 close triangle pairs. None were coincident at 0.01 mm. [Geometry findings](../ArtSource/YunaModular/README.md)
+- Open review covers fixed fingers around the phone, possible foot sliding and thin surface intersections in motion, pacing, listening and other aspect ratios. Some Editor samples exceed 100k submitted triangles. No manual player session or WebGL benchmark was performed in this pass.
+
+## Previous cinematic milestone
+
 **Milestone:** Cinematic pass, Editor playtest
 **Environment:** Unity 6000.3.23f1, URP 17.3.0, MacBookAir10,1, 1920 × 1080 Game View.
 

@@ -33,7 +33,7 @@ namespace LastTrainGame
         public Light carriageLight, sunriseLight;
         public Collider finalBarrier;
         public GameObject handPhone, decision, epilogue;
-        public CanvasGroup epilogueTitle;
+        public CanvasGroup epilogueTitle, epilogueLine, hint;
         public Text menuMotionText, pauseMotionText;
         public Button reachButton;
         public CanvasGroup fade;
@@ -53,7 +53,9 @@ namespace LastTrainGame
         private ScreenState creditReturn, pauseReturn;
         private int phase;
         private bool inspected, muted, reducedMotion, daylightOpened, finalMusicStarted;
-        private float landscapeTravel, travelSpeed, departureFade = -1;
+        private bool finalDoorCue, doorFrame, hintDismissed;
+        private float landscapeTravel, travelSpeed, departureFade = -1, hintTime;
+        private float doorFrameBlend;
         private const float DoorReadyTime = 4.8f;
         private const float ExitThreshold = 7.15f;
         private float elapsed, footsteps, animationTime, walkBlend;
@@ -99,6 +101,8 @@ namespace LastTrainGame
             bool escape = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                 || (pad != null && pad.startButton.wasPressedThisFrame);
 
+            KeepSelection();
+
             switch (state)
             {
                 case ScreenState.Ride:
@@ -107,6 +111,7 @@ namespace LastTrainGame
                     {
                         Move(keyboard, dt);
                         CheckTarget(interact);
+                        UpdateHint(dt);
                         MeasureRide();
                     }
                     break;
@@ -138,8 +143,9 @@ namespace LastTrainGame
                     break;
                 case ScreenState.Epilogue:
                     elapsed += dt;
-                    epilogueTitle.alpha = Mathf.Clamp01((elapsed - 0.85f) / 0.65f);
-                    if (elapsed >= 3.5f) SetScreen(ScreenState.Finished);
+                    if (epilogueLine) epilogueLine.alpha = Mathf.SmoothStep(0, 1, (elapsed - 0.42f) / 0.95f);
+                    epilogueTitle.alpha = Mathf.SmoothStep(0, 1, (elapsed - 1.62f) / 1.15f);
+                    if (elapsed >= 6.7f) SetScreen(ScreenState.Finished);
                     break;
                 case ScreenState.Finished:
                     if (escape) OpenMenu();
@@ -221,11 +227,51 @@ namespace LastTrainGame
             SetScreen(ScreenState.Ending);
         }
 
-        private static void SubmitSelected()
+        private void SubmitSelected()
         {
             var events = EventSystem.current;
-            if (events && events.currentSelectedGameObject)
-                ExecuteEvents.Execute(events.currentSelectedGameObject, new BaseEventData(events), ExecuteEvents.submitHandler);
+            if (!events) return;
+            GameObject selected = events.currentSelectedGameObject;
+            if (!selected || !selected.activeInHierarchy)
+            {
+                Button fallback = DefaultButton();
+                if (!fallback || !fallback.isActiveAndEnabled) return;
+                fallback.Select();
+                selected = fallback.gameObject;
+            }
+            ExecuteEvents.Execute(selected, new BaseEventData(events), ExecuteEvents.submitHandler);
+        }
+
+        private Button DefaultButton()
+        {
+            switch (state)
+            {
+                case ScreenState.Menu: return playButton;
+                case ScreenState.Memory: return continueButton;
+                case ScreenState.Pause: return resumeButton;
+                case ScreenState.Credits: return backButton;
+                case ScreenState.Decision: return reachButton;
+                case ScreenState.Finished: return replayButton;
+                default: return null;
+            }
+        }
+
+        private void KeepSelection()
+        {
+            var events = EventSystem.current;
+            if (!events) return;
+            GameObject selected = events.currentSelectedGameObject;
+            if (selected && selected.activeInHierarchy) return;
+            Button fallback = DefaultButton();
+            if (fallback && fallback.isActiveAndEnabled) fallback.Select();
+        }
+
+        private void UpdateHint(float dt)
+        {
+            if (!hint) return;
+            hintTime += dt;
+            if (phase > 0 || hintTime > 8.5f) hintDismissed = true;
+            hint.alpha = Mathf.MoveTowards(hint.alpha, hintDismissed ? 0 : 1, dt * (hintDismissed ? 2.4f : 3.2f));
         }
 
         public void CloseMemory()
@@ -247,6 +293,11 @@ namespace LastTrainGame
             travelSpeed = 0.95f;
             departureFade = -1;
             daylightOpened = finalMusicStarted = false;
+            finalDoorCue = doorFrame = hintDismissed = false;
+            hintTime = 0;
+            doorFrameBlend = 0;
+            if (hint) hint.alpha = 0;
+            if (epilogueLine) epilogueLine.alpha = 0;
             if (finalBarrier) finalBarrier.enabled = true;
             if (sunriseLight) sunriseLight.intensity = 0;
             phase = 0;
@@ -306,6 +357,7 @@ namespace LastTrainGame
             bool walking = direction.sqrMagnitude > 0.1f && displacement.sqrMagnitude > 0.000001f;
             if (walking)
             {
+                hintDismissed = true;
                 Quaternion face = Quaternion.LookRotation(direction);
                 character.rotation = Quaternion.RotateTowards(character.rotation, face, dt * 530);
                 footsteps += displacement.magnitude;
@@ -404,6 +456,11 @@ namespace LastTrainGame
 
             float doorOpening = Mathf.SmoothStep(0, 1, (elapsed - 4.12f) / 1.1f);
             OpenDoor(doorOpening);
+            if (!finalDoorCue && elapsed >= 4.12f)
+            {
+                finalDoorCue = true;
+                PlayCue(door, 0.41f);
+            }
             sunriseLight.intensity = doorOpening * 2.3f;
             if (!finalMusicStarted && elapsed > 3.7f)
             {
@@ -417,15 +474,24 @@ namespace LastTrainGame
                 return;
             }
 
+            if (!doorFrame)
+            {
+                doorFrame = true;
+                cameraVelocity = Vector3.zero;
+                return;
+            }
+            doorFrameBlend = Mathf.Clamp01((elapsed - DoorReadyTime) / (reducedMotion ? 0.30f : 1.20f));
+
             if (!daylightOpened)
             {
+                if (elapsed < DoorReadyTime + (reducedMotion ? 0.34f : 1.25f)) return;
                 daylightOpened = true;
                 finalBarrier.enabled = false;
                 handPhone.SetActive(false);
-                PlayCue(door, 0.41f);
                 PlayCue(chime, 0.27f);
                 endingText.text = "Walk into the light";
                 endingText.color = Color.white;
+                Trace("door open");
             }
 
             if (departureFade < 0)
@@ -443,6 +509,7 @@ namespace LastTrainGame
             voice.Stop();
             elapsed = 0;
             epilogueTitle.alpha = 0;
+            if (epilogueLine) epilogueLine.alpha = 0;
             SetScreen(ScreenState.Epilogue);
             fade.alpha = 0;
         }
@@ -533,12 +600,25 @@ namespace LastTrainGame
             else if (!reducedMotion && state == ScreenState.Decision)
             {
                 position = new Vector3(-0.53f, 1.55f, Mathf.Min(6.55f, p.z + 0.82f));
-                look = new Vector3(p.x + 0.02f, 1.13f, p.z + 0.14f);
+                look = new Vector3(p.x + 0.03f, 1.405f, p.z + 0.12f);
             }
-            else if (!reducedMotion && state == ScreenState.Ending && !daylightOpened)
+            else if (state == ScreenState.Ending)
             {
-                position = new Vector3(-0.54f, 1.50f, Mathf.Min(6.60f, p.z + 0.93f));
-                look = new Vector3(p.x, 1.49f, p.z + 0.07f);
+                Vector3 shoulder = new Vector3(-0.30f + p.x * 0.18f, 1.55f, Mathf.Max(-6.62f, p.z - 2.60f));
+                Vector3 doorway = new Vector3(0.08f, 1.21f, 6.90f);
+                if (!reducedMotion)
+                {
+                    Vector3 closeUp = new Vector3(-0.54f, 1.50f, Mathf.Min(6.60f, p.z + 0.93f));
+                    Vector3 face = new Vector3(p.x, 1.49f, p.z + 0.07f);
+                    float t = Mathf.SmoothStep(0, 1, doorFrameBlend);
+                    position = Vector3.Lerp(closeUp, shoulder, t);
+                    look = Vector3.Lerp(face, doorway, t);
+                }
+                else if (doorFrame)
+                {
+                    position = shoulder;
+                    look = doorway;
+                }
             }
 
             Transform cameraTransform = view.transform;
@@ -571,7 +651,7 @@ namespace LastTrainGame
                 case ScreenState.Pause: resumeButton.Select(); break;
                 case ScreenState.Credits: backButton.Select(); break;
                 case ScreenState.Finished: replayButton.Select(); break;
-                default: EventSystem.current.SetSelectedGameObject(null); break;
+                default: if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null); break;
             }
             Trace(next.ToString());
         }

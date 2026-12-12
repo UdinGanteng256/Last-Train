@@ -1,0 +1,26 @@
+{
+  "YunaRig|YunaRig|Yuna_Idle": {
+    "frames": 73,
+    "floor_range_m": [
+      -1.8e-05,
+      -1.8e-05
+    ],
+    "max_joint_end_difference_m": 0.0
+  },
+  "YunaRig|YunaRig|Yuna_Inspect": {
+    "frames": 49,
+    "floor_range_m": [
+      -1.8e-05,
+      -1.8e-05
+    ],
+    "max_joint_end_difference_m": 0.50801
+  },
+  "YunaRig|YunaRig|Yuna_Walk": {
+    "frames": 29,
+    "floor_range_m": [
+      -0.0,
+      -0.0
+    ],
+    "max_joint_end_difference_m": 0.0
+  }
+}

@@ -8,25 +8,22 @@ namespace LastTrainGame.Editor
 {
     internal static class TrainHeroAnimation
     {
-        public const string ModelPath = "Assets/_Game/Art/YunaCinematic/YunaTripo.fbx";
+        public const string ModelPath = "Assets/_Game/Art/YunaModular/YunaModular.fbx";
 
         public static void ConfigureImport()
         {
             const string path = ModelPath;
-            const string atlasPath = "Assets/_Game/Art/YunaCinematic/AcceptedAtlas.png";
-            if (AssetImporter.GetAtPath(atlasPath) is TextureImporter textureImporter)
+            foreach (string map in new[] { "Portrait", "Wardrobe", "Hosiery" })
             {
-                bool textureSettingsChanged = !textureImporter.sRGBTexture
-                    || textureImporter.maxTextureSize != 2048
-                    || textureImporter.textureCompression != TextureImporterCompression.Compressed
-                    || textureImporter.compressionQuality != 60
-                    || !textureImporter.mipmapEnabled;
-                textureImporter.sRGBTexture = true;
-                textureImporter.maxTextureSize = 2048;
-                textureImporter.textureCompression = TextureImporterCompression.Compressed;
-                textureImporter.compressionQuality = 60;
-                textureImporter.mipmapEnabled = true;
-                if (textureSettingsChanged) textureImporter.SaveAndReimport();
+                string atlasPath = $"Assets/_Game/Art/YunaModular/{map}.png";
+                if (AssetImporter.GetAtPath(atlasPath) is not TextureImporter texture)
+                    throw new InvalidOperationException($"Missing modular Yuna texture {atlasPath}");
+                texture.maxTextureSize = map == "Hosiery" ? 1024 : 2048;
+                texture.sRGBTexture = true;
+                texture.textureCompression = TextureImporterCompression.Compressed;
+                texture.compressionQuality = 70;
+                texture.mipmapEnabled = true;
+                if (AssetDatabase.WriteImportSettingsIfDirty(atlasPath)) AssetDatabase.ImportAsset(atlasPath);
             }
             if (AssetImporter.GetAtPath(path) is ModelImporter importer)
             {
@@ -54,7 +51,7 @@ namespace LastTrainGame.Editor
             AnimationClip walk = Find(clips, "walk");
             AnimationClip inspect = Find(clips, "inspect");
             if (!idle || !walk || !inspect)
-                throw new InvalidOperationException($"Tripo Yuna needs Idle, Walk, and Inspect clips. Imported: {string.Join(", ", clips.Select(clip => clip.name))}");
+                throw new InvalidOperationException($"Modular Yuna needs Idle, Walk, and Inspect clips. Imported: {string.Join(", ", clips.Select(clip => clip.name))}");
             const string controllerPath = "Assets/_Game/Animations/Yuna.controller";
             if (!AssetDatabase.IsValidFolder("Assets/_Game/Animations"))
                 AssetDatabase.CreateFolder("Assets/_Game", "Animations");
@@ -102,6 +99,8 @@ namespace LastTrainGame.Editor
                     "Inspect" => inspect,
                     _ => entry.state.motion
                 };
+                // The original 28-frame stride travels 0.805 normalized metres.
+                if (entry.state.name == "Walk") entry.state.speed = 1.30f;
                 EditorUtility.SetDirty(entry.state);
             }
 

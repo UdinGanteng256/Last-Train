@@ -34,9 +34,9 @@ namespace LastTrainGame.Editor
             Label(sheet, "The Last Train", 30, 66, 425, 83, 57, Ink, TextAnchor.MiddleLeft, true);
             Label(sheet, "Some things cannot wait.", 33, 157, 405, 43, 24, Muted, TextAnchor.UpperLeft);
             game.playButton = Action(sheet, "Begin journey", 33, 224, 421, game.Begin, true);
-            var audio = Action(sheet, "Sound  /  On", 33, 282, 194, game.ToggleAudio);
+            var audio = Action(sheet, "Sound  /  On", 33, 282, 203, game.ToggleAudio);
             game.menuAudioText = audio.GetComponentInChildren<Text>();
-            game.menuMotionText = Action(sheet, "Motion  /  Full", 242, 282, 212, game.ToggleMotion).GetComponentInChildren<Text>();
+            game.menuMotionText = Action(sheet, "Motion  /  Full", 251, 282, 203, game.ToggleMotion).GetComponentInChildren<Text>();
             Action(sheet, "Credits", 33, 335, 421, game.OpenCredits);
             Label(sheet, "WASD / arrows   Move     E   Interact     Esc   Pause", 33, 403, 429, 27, 17, Muted, TextAnchor.MiddleLeft);
 
@@ -50,6 +50,11 @@ namespace LastTrainGame.Editor
             shadow.effectColor = new Color(0.03f, 0.05f, 0.1f, 0.93f);
             shadow.effectDistance = new Vector2(2, -2);
             game.promptText = prompt;
+
+            var hintPanel = Panel(game.hud.transform, "Walk hint", 500, 660, 280, 35, WithAlpha(Night, 0.82f));
+            Label(hintPanel, "WASD / arrows   Walk", 0, 0, 280, 35, 18, Ink, TextAnchor.MiddleCenter);
+            game.hint = hintPanel.gameObject.AddComponent<CanvasGroup>();
+            game.hint.alpha = 0;
 
             game.memory = Full(ui.transform, "Memory overlay");
             Curtain(game.memory.transform, 0.37f);
@@ -110,7 +115,9 @@ namespace LastTrainGame.Editor
             game.fade.blocksRaycasts = false;
             game.epilogue = Full(ui.transform, "Epilogue");
             Curtain(game.epilogue.transform, 1);
-            Label(game.epilogue.transform, "Not everything can wait until tomorrow.", 230, 288, 820, 57, 31, Ink, TextAnchor.MiddleCenter);
+            Text finalLine = Label(game.epilogue.transform, "Not everything can wait until tomorrow.", 230, 288, 820, 57, 31, Ink, TextAnchor.MiddleCenter);
+            game.epilogueLine = finalLine.gameObject.AddComponent<CanvasGroup>();
+            game.epilogueLine.alpha = 0;
             Text finalTitle = Label(game.epilogue.transform, "T H E   L A S T   T R A I N", 230, 366, 820, 48, 24, Lilac, TextAnchor.MiddleCenter);
             game.epilogueTitle = finalTitle.gameObject.AddComponent<CanvasGroup>();
             game.epilogueTitle.alpha = 0;

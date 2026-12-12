@@ -104,7 +104,7 @@ namespace LastTrainGame.Editor
             Renderer east = Box(sky, "East skyline", new Vector3(1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 30), skyMaterial).GetComponent<Renderer>();
             game.outside = CombineSky(sky, game.outside, east, skyMaterial);
             Box(root, "Vestibule walkway", new Vector3(0, -0.115f, 7.44f), new Vector3(1.40f, 0.23f, 0.98f), floor, true);
-            Box(root, "Sunrise beyond vestibule", new Vector3(0, 1.28f, 7.90f), new Vector3(1.7f, 2.6f, 0.09f), Mat("Sunrise portal", "#f6dbb5", true));
+            Box(root, "Sunrise beyond vestibule", new Vector3(0, 1.28f, 7.90f), new Vector3(1.7f, 2.6f, 0.09f), MaterialAsset(new Material(Shader.Find("Last Train/Dawn")), "Dawn over water"));
             game.sunriseLight = Child(root, "Returning daylight", new Vector3(0.04f, 1.68f, 7.30f)).gameObject.AddComponent<Light>();
             game.sunriseLight.type = LightType.Point;
             game.sunriseLight.color = ColorOf("#ffd1a0");
@@ -117,6 +117,14 @@ namespace LastTrainGame.Editor
             game.handPhone = Box(game.character, "Yuna’s phone", new Vector3(0.16f, 1.04f, 0.27f), new Vector3(0.071f, 0.143f, 0.019f), dark);
             game.handPhone.transform.localRotation = Quaternion.Euler(-28, 0, -14);
             Box(game.handPhone.transform, "Phone display", new Vector3(0, 0, -0.51f), new Vector3(0.80f, 0.84f, 0.04f), Mat("Final phone screen", "#d2d9e7", true));
+            if (game.heroAnimator)
+            {
+                Transform grip = game.heroAnimator.GetComponentsInChildren<Transform>(true)
+                    .First(bone => bone.name == "PhoneGrip");
+                game.handPhone.transform.SetParent(grip, true);
+                game.handPhone.transform.localPosition = Vector3.zero;
+                game.handPhone.AddComponent<PhonePose>().owner = game.character;
+            }
             game.handPhone.SetActive(false);
             AuthorPhases(game, wall, dark, alert);
             AuthorLighting(game);
@@ -268,29 +276,22 @@ namespace LastTrainGame.Editor
 
         private void SetupImportedHero(LastTrain game, GameObject visual)
         {
-            bool isTripo = TrainHeroAnimation.ModelPath.Contains("YunaCinematic", StringComparison.Ordinal);
-            Texture tripoAtlas = isTripo
-                ? AssetDatabase.LoadAssetAtPath<Texture>(Art + "YunaCinematic/AcceptedAtlas.png") : null;
-            if (isTripo && !tripoAtlas)
-                throw new InvalidOperationException("The accepted Tripo atlas is missing from Assets/_Game/Art/YunaCinematic/AcceptedAtlas.png.");
-            foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>())
+            foreach (var renderer in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 renderer.shadowCastingMode = ShadowCastingMode.On;
                 renderer.receiveShadows = true;
                 Material[] slots = renderer.sharedMaterials;
                 for (int i = 0; i < slots.Length; i++)
                 {
-                    if (!slots[i]) continue;
-                    string section = slots[i].name.Contains("Body") ? "Body"
-                        : slots[i].name.Contains("Outfit") ? "Outfit" : "Hair";
-                    var texture = isTripo ? slots[i].mainTexture ? slots[i].mainTexture : tripoAtlas
-                        : AssetDatabase.LoadAssetAtPath<Texture>($"{Art}Hero/Textures/T_Yuna_{section}_BaseColor.png");
-                    Color color = texture ? Color.white : slots[i].HasProperty("_Color") ? slots[i].color : Color.white;
-                    var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
-                    material.name = "Yuna " + slots[i].name;
-                    material.SetFloat("_Smoothness", isTripo ? 0.22f : section == "Hair" ? 0.23f : 0.18f);
-                    material.mainTexture = texture ? texture : slots[i].mainTexture;
-                    slots[i] = MaterialAsset(material, "Yuna " + slots[i].name);
+                    string section = slots[i].name;
+                    var texture = AssetDatabase.LoadAssetAtPath<Texture>($"{Art}YunaModular/{section}.png");
+                    if (!texture) throw new InvalidOperationException($"Missing modular map for {section}");
+                    var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+                    {
+                        name = "Yuna Modular " + section, mainTexture = texture, color = Color.white
+                    };
+                    material.SetFloat("_Smoothness", section == "Portrait" ? 0.12f : 0.23f);
+                    slots[i] = MaterialAsset(material, material.name);
                 }
                 renderer.sharedMaterials = slots;
             }

@@ -52,3 +52,11 @@
 - Editor samples at 1920 × 1080 were about 132–142 FPS, about 74 draw calls and 114,460–114,584 submitted triangles. These figures are Editor observations, not WebGL benchmark results.
 - No WebGL build/export was made, per the user's Editor-first direction. Fresh-player pacing, manual audio listening, smaller-resolution layout review and browser performance remain open. The current Inspect/reach pose intentionally extends the arm; close-up frames show thin ponytail strands passing near the torso.
 - Unity Editor emitted SceneView/ShortcutManager NullReferenceException logs during repaint. The gameplay QA route passed without failed assertions; this is logged as an Editor issue pending recurrence.
+
+## M5 · Modular Yuna and Editor polish
+
+- Preserved the supplied GLB and the earlier hero. Built a skinned, three-material Unity FBX in Blender with dedicated stocking UVs and retained the textured boots. Added a hand socket for the decision phone.
+- One Tripo Studio walk retarget on the existing rig supplied the motion. Adapted it locally for the replacement body and heels. Estimated 10 credits, exact charge and cumulative Studio balance unavailable. No additional character generation. See CHR_006 and CHR_007 in the manifest.
+- DeepSeek V4.1 Flash Free (high) contributed UI focus recovery, movement onboarding, final door timing, camera handover and the longer epilogue. Integrated these with the authored HUD, revised close-up, dawn over water shader and scene.
+- Extended Editor regression checks and captures. A previous attempt lost a held virtual movement key during a focus change and required manual requeueing. The test now reasserts dropped movement keys and restores input settings on early Play Mode exit. Production movement code does not simulate input.
+- Character measurements, known geometry warnings, rebuild scripts and FBX renders are in ArtSource/YunaModular. WebGL remains deferred for Editor review.

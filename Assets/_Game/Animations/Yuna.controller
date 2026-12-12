@@ -83,7 +83,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Walk
-  m_Speed: 1
+  m_Speed: 1.3
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -8964349826874976715}
@@ -97,7 +97,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7676713450753617269, guid: 7fbc59795e65241d286b65c757c0246a, type: 3}
+  m_Motion: {fileID: 4684500320988766442, guid: b3545ea1ea0124a7fbdf53687670ea81, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -125,7 +125,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -6434047148414541499, guid: 7fbc59795e65241d286b65c757c0246a, type: 3}
+  m_Motion: {fileID: 4979689313382437202, guid: b3545ea1ea0124a7fbdf53687670ea81, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -186,7 +186,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -2141131734476916102, guid: 7fbc59795e65241d286b65c757c0246a, type: 3}
+  m_Motion: {fileID: -5171887435871041387, guid: b3545ea1ea0124a7fbdf53687670ea81, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

@@ -13,9 +13,9 @@ Open this project with **Unity 6000.3.23f1**. Open `Assets/_Game/Scenes/The Last
 | Esc | Pause or dismiss the open overlay |
 | Enter / mouse | Activate a menu button |
 
-Read each memory to unlock the door. Replay and Main Menu are available after the ending. The sound toggle is available on the title and pause screens.
+Read each memory to unlock the door. At the last door, press E again to reach out, then walk into the light. Replay and Main Menu are available after the ending. The sound toggle is available on the title and pause screens.
 
-The Unity menu **The Last Train → Run Play Mode smoke test** runs a keyboard-driven pass through the scene and captures screenshots under `Docs/Screenshots`.
+The Unity menu **The Last Train → Run Play Mode smoke test** runs a keyboard-driven pass through the scene and captures screenshots under `Docs/ModularScreenshots`.
 
 ## Project files
 
@@ -25,4 +25,4 @@ The Unity menu **The Last Train → Run Play Mode smoke test** runs a keyboard-d
 - [QA report](Docs/QA_REPORT.md)
 - [Editable sources](ArtSource)
 
-The current handoff targets Unity Editor Play Mode. Web export is deferred until the Editor playtest is accepted. Yuna uses an original local Blender fallback based on the supplied design. The Tripo hero pipeline awaits an authorized credit cap.
+The current handoff targets Unity Editor Play Mode. Web export is deferred until the Editor playtest is accepted. The active Yuna uses the supplied modular GLB, a custom stocking texture and a Tripo walk adapted to her rig. See [character source and checks](ArtSource/YunaModular/README.md).
