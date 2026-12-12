@@ -1,0 +1,39 @@
+{
+  "polygons": 7338,
+  "quads": 5934,
+  "triangles": 13272,
+  "blend_shapes": [
+    "Basis",
+    "Relief",
+    "Blink"
+  ],
+  "deform_bones": 21,
+  "unweighted_vertices": 0,
+  "max_influences": 4,
+  "walk_floor": [
+    [
+      1,
+      0.0
+    ],
+    [
+      6,
+      0.0
+    ],
+    [
+      12,
+      0.0
+    ],
+    [
+      18,
+      0.0
+    ],
+    [
+      24,
+      0.0
+    ],
+    [
+      29,
+      0.0
+    ]
+  ]
+}

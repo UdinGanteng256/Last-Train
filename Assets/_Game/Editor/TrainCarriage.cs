@@ -90,7 +90,7 @@ namespace LastTrainGame.Editor
             }
 
             Box(root, "Clock casing", new Vector3(0, 2.31f, 6.74f), new Vector3(0.49f, 0.22f, 0.04f), cloth);
-            WorldSign("00:00", new Vector3(0, 2.31f, 6.713f), 0.16f, "#eed2b8");
+            game.clockText = WorldSign("00:00", new Vector3(0, 2.31f, 6.713f), 0.16f, "#eed2b8");
             Box(root, "Door label", new Vector3(0, 1.89f, 6.82f), new Vector3(0.31f, 0.085f, 0.014f), dark);
             WorldSign("EXIT", new Vector3(0, 1.89f, 6.811f), 0.062f, "#cfd9ee");
 
@@ -276,26 +276,19 @@ namespace LastTrainGame.Editor
 
         private void SetupImportedHero(LastTrain game, GameObject visual)
         {
-            foreach (var renderer in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
+            var renderer = visual.GetComponentInChildren<SkinnedMeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+            var texture = AssetDatabase.LoadAssetAtPath<Texture>(TrainHeroAnimation.ArtFolder + "/YunaAtlas.png");
+            if (!texture) throw new InvalidOperationException("Missing Yuna low-poly atlas");
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
             {
-                renderer.shadowCastingMode = ShadowCastingMode.On;
-                renderer.receiveShadows = true;
-                Material[] slots = renderer.sharedMaterials;
-                for (int i = 0; i < slots.Length; i++)
-                {
-                    string section = slots[i].name;
-                    var texture = AssetDatabase.LoadAssetAtPath<Texture>($"{Art}YunaModular/{section}.png");
-                    if (!texture) throw new InvalidOperationException($"Missing modular map for {section}");
-                    var material = new Material(Shader.Find("Universal Render Pipeline/Lit"))
-                    {
-                        name = "Yuna Modular " + section, mainTexture = texture, color = Color.white
-                    };
-                    material.SetFloat("_Smoothness", section == "Portrait" ? 0.12f : 0.23f);
-                    slots[i] = MaterialAsset(material, material.name);
-                }
-                renderer.sharedMaterials = slots;
-            }
+                name = "Yuna Low", mainTexture = texture, color = Color.white
+            };
+            material.SetFloat("_Smoothness", 0.08f);
+            renderer.sharedMaterial = MaterialAsset(material, material.name);
             TrainHeroAnimation.Configure(game, visual);
+            visual.AddComponent<YunaExpression>().Bind(game, renderer);
         }
 
         private void AuthorLighting(LastTrain game)
@@ -373,7 +366,7 @@ namespace LastTrainGame.Editor
             => new() { title = title, item = item, prop = prop, memory = memory, reaction = reaction,
                 wash = ColorOf(wash), outside = ColorOf(sky), trainVolume = volume };
 
-        private void WorldSign(string message, Vector3 pos, float height, string color)
+        private UnityEngine.UI.Text WorldSign(string message, Vector3 pos, float height, string color)
         {
             var item = new GameObject("Sign · " + message, typeof(RectTransform), typeof(Canvas));
             item.transform.SetParent(root, false);
@@ -382,7 +375,7 @@ namespace LastTrainGame.Editor
             var rect = (RectTransform)item.transform;
             rect.sizeDelta = new Vector2(340, 180);
             item.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            TrainUI.Label(item.transform, message, 0, 0, 340, 180, Mathf.RoundToInt(height / 0.0015f),
+            return TrainUI.Label(item.transform, message, 0, 0, 340, 180, Mathf.RoundToInt(height / 0.0015f),
                 ColorOf(color), TextAnchor.MiddleCenter, true);
         }
 

@@ -1,0 +1,122 @@
+[Last Train Editor QA] PASS — startup and phase data
+[Last Train Editor QA] PASS — interaction plate, hold meter, and draft replies are authored
+[Last Train Editor QA] PASS — exterior uses the passing landscape shader after scene authoring
+[Last Train Editor QA] PASS — Low-poly Yuna Idle, Walk, and Inspect clips connected
+[Last Train Editor QA] PASS — Low-poly Yuna imports a valid Generic Avatar
+[Last Train Editor QA] PASS — low-poly Yuna stays below 14k rendered triangles with one atlas
+[Last Train Editor QA] PASS — low-poly Yuna imports Blink and Relief morphs
+[Last Train Editor QA] PASS — Yuna's posed height is 1.730 m
+[Last Train Editor QA] PASS — ambience and ending music connected
+[Last Train Editor QA] PASS — menu mute controls all audio
+[Last Train Editor QA] PASS — menu unmutes all audio
+[Last Train QA] phase=1 Ride
+[Last Train Editor QA] PASS — keyboard boards at entrance
+[Last Train QA] phase=1 Pause
+[Last Train Editor QA] PASS — pause suspends train audio
+[Last Train QA] phase=1 Ride
+[Last Train QA] phase=1 fps=9.7 draws=80 tris=72926 canvas=1920x1080
+[Last Train Editor QA] PASS — skyline scrolls during the ride
+[Last Train Editor QA] PASS — Tripo Walk plays during movement
+[Last Train QA] phase=1 fps=9.8 draws=73 tris=72752 canvas=1920x1080
+[Last Train QA] phase=1 fps=10.0 draws=73 tris=72752 canvas=1920x1080
+[Last Train QA] phase=1 locked door
+[Last Train Editor QA] PASS — locked door cannot skip the ticket
+[Last Train QA] phase=1 fps=9.8 draws=73 tris=72752 canvas=1920x1080
+[Last Train QA] phase=1 fps=10.0 draws=73 tris=72752 canvas=1920x1080
+[Last Train Editor QA] PASS — the ticket asks for a flip before its memory
+[Last Train QA] phase=1 Interact
+[Last Train QA] phase=1 interaction start
+[Last Train Editor QA] PASS — the ticket lifts before the memory and its voice
+[Last Train QA] phase=1 Memory
+[Last Train Editor QA] PASS — the recorded voice starts with the revealed memory
+[Last Train Editor QA] PASS — ticket opens the correct memory
+[Last Train Editor QA] PASS — ticket text matches phase data
+[Last Train Editor QA] PASS — ticket reaction matches phase data
+[Last Train Editor QA] PASS — ticket follows Yuna's grip
+[Last Train Editor QA] PASS — memory overlay blocks movement
+[Last Train QA] phase=1 Ride
+[Last Train QA] phase=1 memory complete
+[Last Train Editor QA] PASS — dismissing memory does not also pause
+[Last Train Editor QA] PASS — completed memory does not reopen
+[Last Train QA] phase=1 fps=10.0 draws=75 tris=72776 canvas=1920x1080
+[Last Train QA] phase=1 fps=10.0 draws=75 tris=72776 canvas=1920x1080
+[Last Train QA] phase=1 fps=10.0 draws=75 tris=72776 canvas=1920x1080
+[Last Train QA] phase=1 Transition
+[Last Train QA] phase=2 Ride
+[Last Train Editor QA] PASS — prior memory prop hides after transition
+[Last Train Editor QA] PASS — door is closed after arriving in the next carriage
+[Last Train Editor QA] PASS — phase transition returns Yuna to the entrance
+[Last Train QA] phase=2 fps=10.0 draws=79 tris=72808 canvas=1920x1080
+[Last Train Editor QA] PASS — the photograph asks for a held steadying gesture
+[Last Train QA] phase=2 Interact
+[Last Train QA] phase=2 interaction start
+[Last Train Editor QA] PASS — holding the photograph shows steadying progress
+[Last Train QA] phase=2 Ride
+[Last Train QA] phase=2 interaction cancelled
+[Last Train Editor QA] PASS — Esc before the reveal returns without unlocking the memory
+[Last Train Editor QA] PASS — photo press handler is serialized and bound
+[Last Train QA] phase=2 Interact
+[Last Train QA] phase=2 interaction start
+[Last Train Editor QA] PASS — pointer hold fills the steadying meter
+[Last Train QA] phase=2 Memory
+[Last Train Editor QA] PASS — photograph opens the correct memory
+[Last Train Editor QA] PASS — photograph text matches phase data
+[Last Train Editor QA] PASS — photograph reaction matches phase data
+[Last Train Editor QA] PASS — photo illustration is visible in the overlay
+[Last Train Editor QA] PASS — memory overlay blocks movement
+[Last Train QA] phase=2 Ride
+[Last Train QA] phase=2 memory complete
+[Last Train QA] phase=2 fps=10.0 draws=75 tris=72780 canvas=1920x1080
+[Last Train Editor QA] PASS — dismissing memory does not also pause
+[Last Train Editor QA] PASS — completed memory does not reopen
+[Last Train QA] phase=2 fps=10.0 draws=75 tris=72780 canvas=1920x1080
+[Last Train QA] phase=2 Transition
+[Last Train QA] phase=3 Ride
+[Last Train Editor QA] PASS — prior memory prop hides after transition
+[Last Train Editor QA] PASS — door is closed after arriving in the next carriage
+[Last Train Editor QA] PASS — phase transition returns Yuna to the entrance
+[Last Train QA] phase=3 fps=10.0 draws=79 tris=72882 canvas=1920x1080
+[Last Train QA] phase=3 fps=10.0 draws=79 tris=72882 canvas=1920x1080
+[Last Train QA] phase=3 fps=10.0 draws=79 tris=72882 canvas=1920x1080
+[Last Train Editor QA] PASS — the phone asks to be woken
+[Last Train QA] phase=3 Interact
+[Last Train QA] phase=3 interaction start
+[Last Train Editor QA] PASS — clicking the prompt plate wakes the phone
+[Last Train QA] phase=3 Memory
+[Last Train Editor QA] PASS — phone opens the correct memory
+[Last Train Editor QA] PASS — phone text matches phase data
+[Last Train Editor QA] PASS — the phone waits on one of two unsent drafts
+[Last Train Editor QA] PASS — Esc cannot skip the draft choice
+[Last Train QA] phase=3 draft 1
+[Last Train Editor QA] PASS — the chosen draft resolves to the shared chapter ending
+[Last Train Editor QA] PASS — a draft choice unlocks the continue action
+[Last Train Editor QA] PASS — memory overlay blocks movement
+[Last Train QA] phase=3 Ride
+[Last Train QA] phase=3 memory complete
+[Last Train Editor QA] PASS — dismissing memory does not also pause
+[Last Train Editor QA] PASS — completed memory does not reopen
+[Last Train QA] phase=3 Transition
+[Last Train QA] phase=4 Ride
+[Last Train Editor QA] PASS — prior memory prop hides after transition
+[Last Train Editor QA] PASS — door is closed after arriving in the next carriage
+[Last Train Editor QA] PASS — the last chapter begins beside the last door with the exit unlocked
+[Last Train QA] phase=4 fps=10.0 draws=75 tris=72778 canvas=1920x1080
+[Last Train Editor QA] PASS — the last door waits for a deliberate approach
+[Last Train QA] phase=4 Decision
+[Last Train Editor QA] PASS — opening the last door waits on a separate Reach out input
+[Last Train Editor QA] PASS — the phone carries the chosen draft into the final decision
+[Last Train Editor QA] PASS — Reach out button is selectable
+[Last Train Editor QA] PASS — phone follows the right hand socket
+[Last Train QA] phase=4 Ending
+[Last Train Editor QA] PASS — Reach out starts the correct subtitle and hides the interaction marker
+[Last Train QA] phase=4 door open
+[Last Train Editor QA] PASS — the clock moves on when the door opens
+[Last Train Editor QA] PASS — camera faces exit before player regains movement
+[Last Train Editor QA] PASS — the opened door invites a deliberate walk to the dawn
+[Last Train QA] phase=4 Epilogue
+[Last Train Editor QA] PASS — player walks through the opened door to the epilogue
+[Last Train QA] phase=4 Finished
+[Last Train Editor QA] PASS — ending reaches credits and replay
+[Last Train QA] phase=1 Ride
+[Last Train Editor QA] PASS — replay resets entrance, active prop, chapter, draft, and audio
+[Last Train Editor QA] PASS — complete keyboard-driven loop and replay.

@@ -55,7 +55,7 @@ namespace LastTrainGame.Editor
             keyboard = InputSystem.AddDevice<Keyboard>("LastTrainPlaytestKeyboard");
             keyboard.MakeCurrent();
             sequence = Exercise();
-            deadline = EditorApplication.timeSinceStartup + 180;
+            deadline = EditorApplication.timeSinceStartup + 210;
             gate = () => UnityEngine.Object.FindAnyObjectByType<LastTrain>();
             EditorApplication.update += Tick;
         }
@@ -96,21 +96,32 @@ namespace LastTrainGame.Editor
             var game = UnityEngine.Object.FindAnyObjectByType<LastTrain>();
             yield return () => game.menu.activeSelf;
             Assert(game.phases.Length == 4 && game.phases[0].prop.activeSelf, "startup and phase data");
+            Assert(game.promptPlate && game.promptButton && game.holdBar && game.holdFill
+                && game.draftPanel && game.draftButtonA && game.draftButtonB && game.draftAckText,
+                "interaction plate, hold meter, and draft replies are authored");
             Assert(game.outside.sharedMaterial && game.outside.sharedMaterial.shader.name == "Last Train/Moving Windows",
                 "exterior uses the passing landscape shader after scene authoring");
             AnimationClip[] heroClips = game.heroAnimator ? game.heroAnimator.runtimeAnimatorController.animationClips : Array.Empty<AnimationClip>();
             Assert(heroClips.Length == 3 && heroClips.Any(clip => clip.name.Contains("Idle"))
                 && heroClips.Any(clip => clip.name.Contains("Walk")) && heroClips.Any(clip => clip.name.Contains("Inspect")),
-                "Modular Yuna Idle, Walk, and Inspect clips connected");
+                "Low-poly Yuna Idle, Walk, and Inspect clips connected");
             Assert(game.heroAnimator.avatar && game.heroAnimator.avatar.isValid,
-                "Modular Yuna imports a valid Generic Avatar");
+                "Low-poly Yuna imports a valid Generic Avatar");
             SkinnedMeshRenderer heroMesh = game.heroAnimator.GetComponentInChildren<SkinnedMeshRenderer>();
-            Assert(heroMesh && heroMesh.sharedMesh && heroMesh.sharedMesh.vertexCount <= 25000
-                && heroMesh.sharedMaterials.Length == 3 && heroMesh.sharedMaterials.All(m => m && m.mainTexture)
-                && heroMesh.sharedMaterials.Any(m => m.mainTexture.name == "Hosiery"),
-                "Modular Yuna stays below 25k vertices and uses three textured materials including stockings");
-            Assert(heroMesh.bounds.size.y > 1.55f && heroMesh.bounds.size.y < 1.95f,
-                $"Modular Yuna fits the 1.73 m base model envelope (animated Unity bounds {heroMesh.bounds.size.y:F2} m)");
+            Mesh heroGeometry = heroMesh ? heroMesh.sharedMesh : null;
+            Assert(heroGeometry && heroGeometry.triangles.Length / 3 <= 14000
+                && heroMesh.sharedMaterials.Length == 1 && heroMesh.sharedMaterial.mainTexture
+                && heroMesh.sharedMaterial.mainTexture.name == "YunaAtlas",
+                "low-poly Yuna stays below 14k rendered triangles with one atlas");
+            Assert(heroGeometry.GetBlendShapeIndex("Blink") >= 0 && heroGeometry.GetBlendShapeIndex("Relief") >= 0,
+                "low-poly Yuna imports Blink and Relief morphs");
+            // Renderer bounds include the full animation envelope. Measure the posed mesh.
+            var pose = new Mesh();
+            heroMesh.BakeMesh(pose);
+            var heights = pose.vertices.Select(v => heroMesh.transform.TransformPoint(v).y).ToArray();
+            UnityEngine.Object.DestroyImmediate(pose);
+            float height = heights.Max() - heights.Min();
+            Assert(Mathf.Abs(height - 1.73f) < 0.03f, $"Yuna's posed height is {height:F3} m");
             Assert(game.trainAudio.clip && game.music.clip, "ambience and ending music connected");
             Button sound = Array.Find(game.menu.GetComponentsInChildren<Button>(), b => b.gameObject.name.StartsWith("Sound"));
             sound.onClick.Invoke();
@@ -118,6 +129,7 @@ namespace LastTrainGame.Editor
             sound.onClick.Invoke();
             Assert(!game.trainAudio.mute && !game.cues.mute && !game.music.mute, "menu unmutes all audio");
             yield return Wait(0.35f);
+            Vector3 closedDoor = game.doorLeft.localPosition;
             yield return Capture("01-menu");
             yield return Wait(0.15f);
 
@@ -146,19 +158,85 @@ namespace LastTrainGame.Editor
             {
                 var data = game.phases[phase];
                 yield return Walk(game, data.prop.transform.position.z);
-                yield return Press(Key.E, () => game.memory.activeSelf);
-                Assert(game.memoryLabel.text == data.item.ToUpperInvariant(), $"{data.item} opens the correct memory");
-                Assert(game.memoryText.text == data.memory && game.reactionText.text == data.reaction, $"{data.item} text matches phase data");
-                if (phase != 1)
+
+                if (phase == 0)
                 {
-                    yield return Wait(.75f);
-                    yield return Capture(phase == 0 ? "02d-ticket" : "03b-phone");
+                    Assert(game.promptText.text.Contains("Flip the ticket"), "the ticket asks for a flip before its memory");
+                    yield return Press(Key.E, () => true);
+                    yield return Wait(0.16f);
+                    Assert(game.RevealPending && !game.memory.activeSelf && !game.voice.isPlaying,
+                        "the ticket lifts before the memory and its voice");
+                    yield return () => game.memory.activeSelf;
+                    Assert(!game.voice.clip || game.voice.isPlaying, "the recorded voice starts with the revealed memory");
+                }
+                else if (phase == 1)
+                {
+                    Assert(game.promptText.text.StartsWith("Hold E"), "the photograph asks for a held steadying gesture");
+                    Hold(Key.E);
+                    yield return Wait(0.20f);
+                    Assert(game.RevealPending && game.holdBar.activeSelf && game.holdFill.fillAmount > 0.02f,
+                        "holding the photograph shows steadying progress");
+                    Hold(Key.E, Key.Escape);
+                    yield return Wait(0.10f);
+                    Hold();
+                    yield return Wait(0.10f);
+                    Assert(!game.RevealPending && !game.ExitUnlocked && !game.memory.activeSelf && !game.holdBar.activeSelf,
+                        "Esc before the reveal returns without unlocking the memory");
+                    var area = game.promptPlate.GetComponent<TrainHoldArea>();
+                    Assert(area && area.game == game, "photo press handler is serialized and bound");
+                    var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                    area.OnPointerDown(pointer);
+                    yield return Wait(0.30f);
+                    yield return Capture("03a-hold");
+                    Assert(game.RevealPending && game.holdFill.fillAmount > 0.05f, "pointer hold fills the steadying meter");
+                    yield return () => game.memory.activeSelf;
+                    area.OnPointerUp(pointer);
+                }
+                else
+                {
+                    Assert(game.promptText.text.Contains("Wake the phone"), "the phone asks to be woken");
+                    game.promptButton.onClick.Invoke();
+                    yield return Wait(0.12f);
+                    Assert(game.RevealPending, "clicking the prompt plate wakes the phone");
+                    yield return () => game.memory.activeSelf;
+                }
+
+                string expectedLabel = string.IsNullOrEmpty(data.label) ? data.item.ToUpperInvariant() : data.label;
+                Assert(game.memoryLabel.text == expectedLabel, $"{data.item} opens the correct memory");
+                Assert(game.memoryText.text == data.memory, $"{data.item} text matches phase data");
+                if (phase != 2)
+                    Assert(game.reactionText.text == data.reaction, $"{data.item} reaction matches phase data");
+
+                if (phase == 0)
+                {
+                    yield return Wait(0.6f);
+                    Assert(Vector3.Distance(data.prop.transform.position, game.handPhone.transform.parent.position) < .05f,
+                        "ticket follows Yuna's grip");
+                    yield return Capture("02d-ticket");
                 }
                 if (phase == 1)
                 {
                     Assert(game.memoryPhoto.isActiveAndEnabled && game.memoryPhoto.texture, "photo illustration is visible in the overlay");
                     yield return Wait(0.6f);
                     yield return Capture("03-photograph");
+                }
+                if (phase == 2)
+                {
+                    Assert(game.draftPanel.activeSelf && game.draftButtonA.isActiveAndEnabled
+                        && game.draftButtonB.isActiveAndEnabled && !game.continueButton.gameObject.activeSelf
+                        && game.DraftPicked < 0, "the phone waits on one of two unsent drafts");
+                    yield return Press(Key.Escape, () => true);
+                    yield return Wait(0.12f);
+                    Assert(game.memory.activeSelf && game.draftPanel.activeSelf, "Esc cannot skip the draft choice");
+                    yield return Capture("03b-phone");
+                    yield return Press(Key.DownArrow,
+                        () => UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject == game.draftButtonB.gameObject);
+                    yield return Press(Key.E, () => game.DraftPicked == 1);
+                    yield return Capture("03c-draft");
+                    Assert(game.draftAckText.gameObject.activeSelf && game.draftAckText.text.Contains(game.draftB)
+                        && game.draftAckText.text.Contains(data.reaction), "the chosen draft resolves to the shared chapter ending");
+                    Assert(game.continueButton.gameObject.activeSelf && !game.draftButtonA.gameObject.activeSelf,
+                        "a draft choice unlocks the continue action");
                 }
 
                 float z = game.motor.transform.position.z;
@@ -176,15 +254,23 @@ namespace LastTrainGame.Editor
                 int completed = phase;
                 yield return Press(Key.E, () => !game.hud.activeSelf && game.fade.blocksRaycasts);
                 yield return () => game.hud.activeSelf && game.chapterText.text.StartsWith($"{completed + 2:00}");
-                Assert(game.motor.transform.position.z < -5, "phase transition returns Yuna to the entrance");
                 Assert(!data.prop.activeSelf, "prior memory prop hides after transition");
+                Assert(Vector3.Distance(closedDoor, game.doorLeft.localPosition) < .001f,
+                    "door is closed after arriving in the next carriage");
+                if (completed < 2)
+                    Assert(game.motor.transform.position.z < -5, "phase transition returns Yuna to the entrance");
+                else
+                    Assert(game.motor.transform.position.z > 4f && game.motor.transform.position.z < 4.6f
+                        && game.ExitUnlocked, "the last chapter begins beside the last door with the exit unlocked");
             }
 
             yield return Walk(game, 5.9f);
+            Assert(game.promptText.text.Contains("The last door"), "the last door waits for a deliberate approach");
             yield return Press(Key.E, () => game.decision.activeSelf);
             yield return Wait(1.15f);
             Assert(game.decision.activeSelf && game.handPhone.activeSelf && game.finalBarrier.enabled && !game.music.isPlaying,
                 "opening the last door waits on a separate Reach out input");
+            Assert(game.draftEcho.text.Contains(game.draftB), "the phone carries the chosen draft into the final decision");
             Assert(game.reachButton.isActiveAndEnabled, "Reach out button is selectable");
             Assert(game.handPhone.transform.parent.name == "PhoneGrip" &&
                 game.handPhone.transform.localPosition.sqrMagnitude < 0.000001f, "phone follows the right hand socket");
@@ -196,7 +282,9 @@ namespace LastTrainGame.Editor
             yield return Wait(1.3f);
             yield return Capture("05-acceptance");
             yield return () => !game.finalBarrier.enabled && game.music.isPlaying;
+            Assert(game.clockText.text == "00:01", "the clock moves on when the door opens");
             Assert(game.view.transform.forward.z > .7f, "camera faces exit before player regains movement");
+            Assert(game.endingText.text == "Walk toward the dawn", "the opened door invites a deliberate walk to the dawn");
             yield return Capture("06-sunrise");
             yield return HoldUntil(Key.W, () => game.epilogue.activeSelf);
             Assert(game.motor.transform.position.z >= 7.15f, "player walks through the opened door to the epilogue");
@@ -208,8 +296,9 @@ namespace LastTrainGame.Editor
             yield return Press(Key.E, () => game.hud.activeSelf && game.chapterText.text.StartsWith("01"));
             Assert(game.phases[0].prop.activeSelf && !game.phases[1].prop.activeSelf &&
                 !game.music.isPlaying && !game.voice.isPlaying && game.trainAudio.isPlaying &&
-                game.finalBarrier.enabled && !game.handPhone.activeSelf && game.motor.transform.position.z < -5,
-                "replay resets entrance, active prop, chapter, and audio");
+                game.finalBarrier.enabled && !game.handPhone.activeSelf && !game.ExitUnlocked &&
+                !game.draftPanel.activeSelf && game.DraftPicked < 0 && game.motor.transform.position.z < -5,
+                "replay resets entrance, active prop, chapter, draft, and audio");
             Debug.Log("[Last Train Editor QA] PASS — complete keyboard-driven loop and replay.");
             game.OpenMenu();
         }
@@ -272,7 +361,7 @@ namespace LastTrainGame.Editor
 
         private static Func<bool> Capture(string name)
         {
-            const string folder = "Docs/ModularScreenshots";
+            const string folder = "Docs/TactileScreenshots";
             Directory.CreateDirectory(folder);
             string path = Path.GetFullPath(Path.Combine(folder, $"{name}.png"));
             DateTime prior = File.GetLastWriteTimeUtc(path);

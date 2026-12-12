@@ -1,5 +1,16 @@
 # The Last Train · Unity Editor QA
 
+## M6 · Low-poly Yuna and memory interactions · Unity 6000.3.23f1
+
+**70 automated Play Mode assertions passed**, plus the completion marker. The final route logged no exceptions. See the [filtered run](TactileScreenshots/PlayMode.txt) and [15 Game View captures](TactileScreenshots/). Open the saved scene and run **The Last Train → Run Play Mode smoke test**. This uses a virtual keyboard, direct pointer handler calls and button callbacks. Physical mouse hit testing, gamepad navigation, manual listening and a fresh human playthrough remain open.
+
+- The imported Generic Avatar has three clips, Blink and Relief, a single atlas and 13,272 triangles. The pose measured 1.730 m including the ponytail. The former modular model had 23,856 triangles. See the [character notes](../ArtSource/YunaLow/README.md).
+- The route covers pause, a locked door, window travel, the [ticket grip](TactileScreenshots/02d-ticket.png), cancelling and retrying the photo hold, the [phone](TactileScreenshots/03b-phone.png), draft B, its [final echo](TactileScreenshots/04-reach-out.png), camera handover, the [00:01 sunrise](TactileScreenshots/06-sunrise.png), epilogue and replay. Each arrival checks that the sliding door has closed. The alternate draft needs a separate player pass.
+- Printed props and the phone follow the right hand. Fingers can intersect paper or leave small gaps around the phone. The grouped grip, simple facial morphs, dark bangs and possible hair clipping remain visible limitations. The seven Blender parts are an editing study with open cuts.
+- The 1920 × 1080 background Editor samples reported 9.7–10.0 FPS, 73–80 draws and 72,752–72,926 submitted triangles. Foreground performance remains unverified. WebGL export is deferred by request.
+
+## Earlier milestones
+
 ## Modular Yuna · Unity 6000.3.23f1 · 1920 × 1080
 
 **Automated Editor route passed.** 44 checks plus the loop completion marker. See the [filtered final run](ModularScreenshots/PlayMode.txt) and [13 Game View captures](ModularScreenshots/). Reproduce with The Last Train → Run Play Mode smoke test from the saved game scene.

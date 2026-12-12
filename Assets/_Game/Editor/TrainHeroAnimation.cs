@@ -8,23 +8,22 @@ namespace LastTrainGame.Editor
 {
     internal static class TrainHeroAnimation
     {
-        public const string ModelPath = "Assets/_Game/Art/YunaModular/YunaModular.fbx";
+        public const string ArtFolder = "Assets/_Game/Art/YunaLow";
+        public const string ModelPath = ArtFolder + "/YunaLow.fbx";
 
         public static void ConfigureImport()
         {
             const string path = ModelPath;
-            foreach (string map in new[] { "Portrait", "Wardrobe", "Hosiery" })
-            {
-                string atlasPath = $"Assets/_Game/Art/YunaModular/{map}.png";
-                if (AssetImporter.GetAtPath(atlasPath) is not TextureImporter texture)
-                    throw new InvalidOperationException($"Missing modular Yuna texture {atlasPath}");
-                texture.maxTextureSize = map == "Hosiery" ? 1024 : 2048;
-                texture.sRGBTexture = true;
-                texture.textureCompression = TextureImporterCompression.Compressed;
-                texture.compressionQuality = 70;
-                texture.mipmapEnabled = true;
-                if (AssetDatabase.WriteImportSettingsIfDirty(atlasPath)) AssetDatabase.ImportAsset(atlasPath);
-            }
+            const string atlasPath = ArtFolder + "/YunaAtlas.png";
+            if (AssetImporter.GetAtPath(atlasPath) is not TextureImporter texture)
+                throw new InvalidOperationException($"Missing Yuna atlas {atlasPath}");
+            texture.maxTextureSize = 2048;
+            texture.sRGBTexture = true;
+            texture.textureCompression = TextureImporterCompression.Compressed;
+            texture.compressionQuality = 70;
+            texture.mipmapEnabled = true;
+            if (AssetDatabase.WriteImportSettingsIfDirty(atlasPath)) AssetDatabase.ImportAsset(atlasPath);
+
             if (AssetImporter.GetAtPath(path) is ModelImporter importer)
             {
                 ModelImporterClipAnimation[] definitions = importer.defaultClipAnimations;
@@ -33,6 +32,7 @@ namespace LastTrainGame.Editor
                     definition.loopTime = !definition.name.Contains("Inspect", StringComparison.OrdinalIgnoreCase);
                     definition.loopPose = definition.loopTime;
                 }
+                importer.importBlendShapes = true;
                 bool missingClips = definitions.Length > 0 && importer.clipAnimations.Length == 0;
                 bool missingAvatar = importer.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel;
                 bool wrongAnimationType = importer.animationType != ModelImporterAnimationType.Generic;
@@ -51,7 +51,7 @@ namespace LastTrainGame.Editor
             AnimationClip walk = Find(clips, "walk");
             AnimationClip inspect = Find(clips, "inspect");
             if (!idle || !walk || !inspect)
-                throw new InvalidOperationException($"Modular Yuna needs Idle, Walk, and Inspect clips. Imported: {string.Join(", ", clips.Select(clip => clip.name))}");
+                throw new InvalidOperationException($"Yuna needs Idle, Walk, and Inspect clips. Imported: {string.Join(", ", clips.Select(clip => clip.name))}");
             const string controllerPath = "Assets/_Game/Animations/Yuna.controller";
             if (!AssetDatabase.IsValidFolder("Assets/_Game/Animations"))
                 AssetDatabase.CreateFolder("Assets/_Game", "Animations");
