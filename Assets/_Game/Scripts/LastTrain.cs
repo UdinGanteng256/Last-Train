@@ -1,103 +1,137 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.EventSystems;
 using UnityEngine.Audio;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Unity.Profiling;
 
 namespace LastTrainGame
 {
-    public sealed class LastTrain : MonoBehaviour
+    public sealed partial class LastTrain : MonoBehaviour
     {
-        private enum ScreenState { Menu, Ride, Interact, Memory, Pause, Credits, Transition, Decision, Ending, Epilogue, Finished }
-
-        private enum GateKind { None, Tap, Hold }
+        private enum ScreenState { Menu, Ride, Inspect, Transition, Pause, Credits, TerminalEnding, Finished }
 
         [Serializable]
-        public sealed class Phase
+        public sealed class Beat
         {
-            public string title, item, label;
-            [TextArea] public string memory, reaction;
-            public GameObject prop;
-            public Color wash, outside;
-            [Range(0, 1)] public float trainVolume;
-            public AudioClip dialogue;
+            public string carLabel = "01";
+            public string clockStart = "23:42";
+            public bool isAnomaly;
+            public string anomalyKind;
+            public string frontSign = "EXIT";
+            [TextArea] public string whisper;
+            public Color wash = Color.white;
+            public Color outside = Color.white;
+            public float travelSpeed = 0.95f;
+            [Range(0, 1)] public float trainVolume = 0.30f;
+            public bool clockCountsBack;
+            public bool echoFootsteps;
+            public int dimmedLamps;
         }
 
-        public Phase[] phases;
+        public Beat[] beats;
         public CharacterController motor;
-        public Transform character, leftLeg, rightLeg, leftArm, rightArm, ponytail;
+        public Transform character;
+        public Transform leftLeg, rightLeg, leftArm, rightArm, ponytail;
         public Animator heroAnimator;
         public Camera view;
-        public Transform exit, doorLeft, doorRight, beacon;
+        public Transform exit, rearExit, doorLeft, doorRight, rearDoorLeft, rearDoorRight;
         public Renderer outside;
-        public Light carriageLight, sunriseLight;
-        public Collider finalBarrier;
-        public GameObject handPhone, decision, epilogue;
-        public CanvasGroup epilogueTitle, epilogueLine, hint;
-        public Text menuMotionText, pauseMotionText;
-        public Button reachButton;
+        public Light carriageLight, endingLight;
+        public GameObject receipt, receiptDuplicate, cupRow, seatPhone, coatProp, staffSilhouette;
+        public Renderer seatPhoneScreen;
+        public Light phoneGlow;
+        public Renderer[] dimmedLamps;
+        public Text frontSignText, clockText;
         public CanvasGroup fade;
-        public RawImage memoryPhoto;
-        public GameObject menu, hud, memory, pause, credits, finished, ending;
-        public Text chapterText, promptText, memoryLabel, memoryText, reactionText, endingText;
-        public Text menuAudioText, pauseAudioText;
-        public Button playButton, continueButton, resumeButton, backButton, replayButton;
+        public GameObject menu, hud, pause, credits, finished, ending;
         public GameObject promptPlate;
         public Button promptButton;
-        public GameObject holdBar;
-        public Image holdFill;
-        public GameObject draftPanel;
-        public Text draftPromptText, draftAckText, draftEcho, clockText;
-        public Button draftButtonA, draftButtonB;
-        [TextArea] public string draftA = "I'm home.";
-        [TextArea] public string draftB = "I'm on my way.";
+        public Text promptText, endingText;
+        public CanvasGroup endingGroup, whisperGroup, phoneNotice;
+        public Text whisperText, phoneSender, phoneBody;
+        public Text menuAudioText, menuMotionText, pauseAudioText, pauseMotionText;
+        public Button playButton, resumeButton, backButton, replayButton;
         public AudioSource trainAudio, cues, music, voice;
         public AudioClip footstep, door, confirm, chime;
         public AudioMixerSnapshot[] chapterMix;
 
-        public bool RevealPending => state == ScreenState.Interact;
-        public bool ExitUnlocked => inspected;
-        public int DraftPicked => draftChoice;
-        public GameObject PromptPlate => promptPlate;
+        public Beat[] Beats => beats;
+        public int BeatIndex => beatIndex;
+        public int ConfusionLevel => confusionLevel;
+        public bool Settled => settled;
+        public bool Terminal => state == ScreenState.TerminalEnding;
+        public bool InRearView => cameraRearBlend > 0.5f;
+        public float SettleBlend => settle;
 
         private const float Beginning = -5.25f;
-        private const float FinalStart = 4.15f;
         private const float WalkSpeed = 1.52f;
+        private const float ConfusedWalkSpeed = 1.36f;
         private const float InspectRange = 1.17f;
-        private const float HoldSeconds = 0.95f;
+        private const float FaceBackDot = 0.55f;
+        private const float FaceBackHold = 0.45f;
+
         private ScreenState state;
         private ScreenState creditReturn, pauseReturn;
-        private int phase, draftChoice = -1;
-        private bool inspected, muted, reducedMotion, daylightOpened, finalMusicStarted;
-        private bool finalDoorCue, doorFrame, hintDismissed;
-        private GateKind gate;
-        private float revealTime, holdProgress, poseReveal, suppressActivateUntil;
-        private bool settling, pointerHeld, propReturning;
-        private Vector3[] propRestPosition;
-        private Quaternion[] propRestRotation;
-        private float landscapeTravel, travelSpeed, departureFade = -1, hintTime;
-        private float doorFrameBlend;
-        private const float DoorReadyTime = 4.8f;
-        private const float ExitThreshold = 7.15f;
-        private float elapsed, footsteps, animationTime, walkBlend;
+        private int beatIndex, confusionLevel, clockStep;
+        private bool muted, reducedMotion, usingPad;
+        private bool settled, whisperPending;
+        private float facingBackTime, settle, whisperCountdown, whisperTimer;
+        private float landscapeTravel, travelSpeed, elapsed, footsteps, animationTime, walkBlend;
+        private float clockTimer, chimeTimer, echoTimer;
+        private float cameraRearBlend, cameraTransition = 0.55f;
+        private float endingElapsed;
+        private int endingShot = -1;
+        private int approachSteps;
+        private Vector3 phoneRest;
+        private bool calmClues;
         private Vector3 cameraVelocity;
-        private Vector3 leftClosed, rightClosed;
+        private Vector3 leftClosed, rightClosed, rearLeftClosed, rearRightClosed;
         private Material backdrop;
         private Color currentWash, currentSky;
+        private Color defaultAmbient;
+        private AudioClip humClip;
+        private MaterialPropertyBlock lampBlock, screenBlock;
+        private int clockBaseSize = 107;
+        private int signBaseSize = 41;
         private bool showStats;
         private float statsTime;
         private int statsFrames;
         private ProfilerRecorder drawCalls, triangles;
-        private Phase Current => phases[phase];
+
+        private bool transitionFront, transitionAdvance, transitionToEnding, transitionPayload, transitionIgnored;
+
+
+        private readonly Dictionary<string, Quaternion> endingRest = new();
+        private Transform endingHand;
+
+        private Beat Current => beats[Mathf.Clamp(beatIndex, 0, beats.Length - 1)];
+        private static readonly Color ScreenLit = new(0.788f, 0.839f, 0.949f, 1);
+        private static readonly Color LampBase = new(0.949f, 0.878f, 0.863f, 1);
+        private static readonly Color LampDim = new(0.490f, 0.541f, 0.518f, 1);
 
         private void Start()
         {
-            leftClosed = doorLeft.localPosition;
-            rightClosed = doorRight.localPosition;
-            CapturePropRest();
-            backdrop = outside.material;
+            EnsureBeats();
+            patinaInstance = new Material(patinaMaterial);
+            foreach (var layer in patina.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] slots = layer.sharedMaterials;
+                for (int i=0; i<slots.Length; i++) slots[i]=patinaInstance;
+                layer.sharedMaterials=slots;
+            }
+            leftClosed = doorLeft ? doorLeft.localPosition : Vector3.zero;
+            rightClosed = doorRight ? doorRight.localPosition : Vector3.zero;
+            rearLeftClosed = rearDoorLeft ? rearDoorLeft.localPosition : Vector3.zero;
+            rearRightClosed = rearDoorRight ? rearDoorRight.localPosition : Vector3.zero;
+            backdrop = outside ? outside.material : null;
+            if (seatPhone) phoneRest = seatPhone.transform.position;
+            defaultAmbient = RenderSettings.ambientLight;
+            lampBlock = new MaterialPropertyBlock();
+            if (clockText) clockBaseSize = clockText.fontSize;
+            if (frontSignText) signBaseSize = frontSignText.fontSize;
             showStats = Debug.isDebugBuild || Application.absoluteURL.Contains("qa=1");
             if (showStats)
             {
@@ -111,23 +145,26 @@ namespace LastTrainGame
         {
             if (drawCalls.Valid) drawCalls.Dispose();
             if (triangles.Valid) triangles.Dispose();
+            if (patinaInstance) Destroy(patinaInstance);
             if (backdrop) Destroy(backdrop);
+            if (humClip) Destroy(humClip);
         }
 
         private void Update()
         {
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.06f);
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.12f);
             Keyboard keyboard = Keyboard.current;
-            bool pressedE = keyboard != null && keyboard.eKey.wasPressedThisFrame;
             Gamepad pad = Gamepad.current;
+            bool pressedE = keyboard != null && keyboard.eKey.wasPressedThisFrame;
             bool gamepadInteract = pad != null && pad.buttonSouth.wasPressedThisFrame;
             bool interact = pressedE || gamepadInteract;
+            if (pad != null && (gamepadInteract || pad.leftStick.ReadValue().sqrMagnitude > .1f || pad.startButton.wasPressedThisFrame)) usingPad = true;
+            if (keyboard != null && keyboard.anyKey.isPressed) usingPad = false;
             bool escapeKey = keyboard != null && keyboard.escapeKey.wasPressedThisFrame;
             bool padStart = pad != null && pad.startButton.wasPressedThisFrame;
             bool escape = escapeKey || padStart;
-            bool held = (keyboard != null && keyboard.eKey.isPressed)
-                || (pad != null && pad.buttonSouth.isPressed) || pointerHeld;
 
+            // The UI input module already submits the focused button on gamepad South.
             KeepSelection();
 
             switch (state)
@@ -137,22 +174,22 @@ namespace LastTrainGame
                     else
                     {
                         Move(keyboard, dt);
-                        CheckTarget(interact);
-                        UpdateHint(dt);
+                        UpdateRide(dt);
+                        CheckDoors(interact && consumedSubmitFrame != Time.frameCount);
                         MeasureRide();
                     }
                     break;
-                case ScreenState.Interact:
-                    if (padStart) OpenPause();
-                    else if (escapeKey) CancelInteract();
-                    else UpdateInteract(held, dt);
+                case ScreenState.Transition:
+                    if (transitionAdvance && !transitionIgnored && !transitionPayload) Cross(dt, interact);
+                    else UpdateTransition(dt);
+                    break;
+                case ScreenState.Inspect:
+                    if (escape) CloseInspection();
+                    else if (keyboard?.rKey.wasPressedThisFrame==true || pad?.buttonWest.wasPressedThisFrame==true) SendReply();
+                    else if (pressedE) SubmitSelected();
                     break;
                 case ScreenState.Menu:
                     if (pressedE) SubmitSelected();
-                    break;
-                case ScreenState.Memory:
-                    if (escape && !DraftsOpen) CloseMemory();
-                    else if (pressedE) SubmitSelected();
                     break;
                 case ScreenState.Pause:
                     if (escape) Resume();
@@ -162,22 +199,8 @@ namespace LastTrainGame
                     if (escape) CloseCredits();
                     else if (pressedE) SubmitSelected();
                     break;
-                case ScreenState.Transition:
-                    UpdateTransition(dt);
-                    break;
-                case ScreenState.Decision:
-                    if (escape) OpenPause();
-                    else if (pressedE) SubmitSelected();
-                    break;
-                case ScreenState.Ending:
-                    if (escape && departureFade < 0) OpenPause();
-                    else UpdateEnding(keyboard, dt);
-                    break;
-                case ScreenState.Epilogue:
-                    elapsed += dt;
-                    if (epilogueLine) epilogueLine.alpha = Mathf.SmoothStep(0, 1, (elapsed - 0.42f) / 0.95f);
-                    epilogueTitle.alpha = Mathf.SmoothStep(0, 1, (elapsed - 1.62f) / 1.15f);
-                    if (elapsed >= 6.7f) SetScreen(ScreenState.Finished);
+                case ScreenState.TerminalEnding:
+                    UpdateEnding(dt);
                     break;
                 case ScreenState.Finished:
                     if (escape) OpenMenu();
@@ -185,8 +208,10 @@ namespace LastTrainGame
                     break;
             }
 
-            if (state != ScreenState.Ride && !(state == ScreenState.Ending && daylightOpened && departureFade < 0)) walkBlend = Mathf.MoveTowards(walkBlend, 0, dt * 7);
-            if (state != ScreenState.Pause) Animate(dt);
+            if (state != ScreenState.Ride) walkBlend = Mathf.MoveTowards(walkBlend, 0, dt * 7);
+            if (state == ScreenState.Pause) return;
+            Animate(dt);
+            UpdateHaunting();
             UpdateMood(dt);
             UpdateCamera(dt);
         }
@@ -207,13 +232,12 @@ namespace LastTrainGame
 
         public void OpenPause()
         {
-            if (state == ScreenState.Interact) CancelInteract(true);
-            if (state != ScreenState.Ride && state != ScreenState.Decision && state != ScreenState.Ending) return;
+            if (state != ScreenState.Ride) return;
             pauseReturn = state;
             trainAudio.Pause();
-            voice.Pause();
             music.Pause();
             cues.Pause();
+            voice.Pause();
             SetScreen(ScreenState.Pause);
         }
 
@@ -221,9 +245,9 @@ namespace LastTrainGame
         {
             if (state != ScreenState.Pause) return;
             trainAudio.UnPause();
-            voice.UnPause();
             music.UnPause();
             cues.UnPause();
+            voice.UnPause();
             SetScreen(pauseReturn);
         }
 
@@ -252,59 +276,15 @@ namespace LastTrainGame
             menuMotionText.text = pauseMotionText.text = reducedMotion ? "Motion  /  Reduced" : "Motion  /  Full";
         }
 
-        public void ReachOut()
-        {
-            if (state != ScreenState.Decision) return;
-            elapsed = 0;
-            PlayDialogue();
-            SetScreen(ScreenState.Ending);
-        }
-
-        private bool DraftsOpen => phase == 2 && draftChoice < 0 && HasDrafts;
-
-        private bool HasDrafts => draftPanel && draftButtonA && draftButtonB;
-
         public void ActivatePrompt()
         {
-            if (Time.unscaledTime < suppressActivateUntil) return;
-            if (state == ScreenState.Ride) CheckTarget(true);
+            if (state != ScreenState.Ride || consumedSubmitFrame == Time.frameCount) return;
+            CheckDoors(true);
         }
 
-        public void HoldPressed()
-        {
-            if (state != ScreenState.Ride || phase != 1 || inspected || !InReach(Current.prop.transform.position)) return;
-            pointerHeld = true;
-            BeginInteract();
-        }
-
-        public void HoldReleased() => pointerHeld = false;
-
-        public void ChooseDraftA() => ChooseDraft(0);
-
-        public void ChooseDraftB() => ChooseDraft(1);
-
-        private void ChooseDraft(int choice)
-        {
-            if (state != ScreenState.Memory || !DraftsOpen) return;
-            draftChoice = choice;
-            if (draftEcho) draftEcho.text = "Unsent    /    “" + (choice == 0 ? draftA : draftB) + "”";
-            PlayCue(confirm, 0.22f);
-            if (draftPromptText) draftPromptText.gameObject.SetActive(false);
-            if (draftButtonA) draftButtonA.gameObject.SetActive(false);
-            if (draftButtonB) draftButtonB.gameObject.SetActive(false);
-            if (reactionText) reactionText.gameObject.SetActive(false);
-            if (draftAckText)
-            {
-                draftAckText.gameObject.SetActive(true);
-                draftAckText.text = "Draft kept — \"" + (choice == 0 ? draftA : draftB) + "\"\n" + Current.reaction;
-            }
-            if (continueButton)
-            {
-                continueButton.gameObject.SetActive(true);
-                continueButton.Select();
-            }
-            Trace("draft " + choice);
-        }
+        // Kept for the authored pointer component. The observation loop has no hold gesture.
+        public void HoldPressed() { }
+        public void HoldReleased() { }
 
         private void SubmitSelected()
         {
@@ -325,13 +305,10 @@ namespace LastTrainGame
         {
             switch (state)
             {
+                case ScreenState.Inspect: return closeDetail;
                 case ScreenState.Menu: return playButton;
-                case ScreenState.Memory:
-                    if (DraftsOpen && draftButtonA && draftButtonA.isActiveAndEnabled) return draftButtonA;
-                    return continueButton;
                 case ScreenState.Pause: return resumeButton;
                 case ScreenState.Credits: return backButton;
-                case ScreenState.Decision: return reachButton;
                 case ScreenState.Finished: return replayButton;
                 default: return null;
             }
@@ -347,86 +324,166 @@ namespace LastTrainGame
             if (fallback && fallback.isActiveAndEnabled) fallback.Select();
         }
 
-        private void UpdateHint(float dt)
-        {
-            if (!hint) return;
-            hintTime += dt;
-            if (phase > 0 || hintTime > 8.5f) hintDismissed = true;
-            hint.alpha = Mathf.MoveTowards(hint.alpha, hintDismissed ? 0 : 1, dt * (hintDismissed ? 2.4f : 3.2f));
-        }
-
-        public void CloseMemory()
-        {
-            if (state != ScreenState.Memory || DraftsOpen) return;
-            inspected = true;
-            voice.Stop();
-            if (Current.prop) Current.prop.SetActive(false);
-            propReturning = false;
-            SetScreen(ScreenState.Ride);
-            Trace("memory complete");
-        }
-
         private void ResetJourney()
         {
             trainAudio.Stop();
             music.Stop();
             cues.Stop();
             voice.Stop();
+            Meetings=0;
+            Replied=false;
+            Outcome=Finale.None;
+            character.gameObject.SetActive(true);
+            ResetMemories();
             landscapeTravel = 0;
             travelSpeed = 0.95f;
-            departureFade = -1;
-            daylightOpened = finalMusicStarted = false;
-            finalDoorCue = doorFrame = hintDismissed = false;
-            hintTime = 0;
-            doorFrameBlend = 0;
-            if (hint) hint.alpha = 0;
-            if (epilogueLine) epilogueLine.alpha = 0;
-            if (finalBarrier) finalBarrier.enabled = true;
-            if (sunriseLight) sunriseLight.intensity = 0;
-            phase = 0;
             elapsed = footsteps = animationTime = walkBlend = 0;
-            gate = GateKind.None;
-            revealTime = holdProgress = poseReveal = suppressActivateUntil = 0;
-            settling = pointerHeld = propReturning = false;
-            draftChoice = -1;
-            if (draftEcho) draftEcho.text = "";
-            fade.alpha = 0;
-            ApplyPhase();
+            clockTimer = chimeTimer = echoTimer = 0;
+            beatIndex = 0;
+            confusionLevel = 0;
+            clockStep = 0;
+            settled = whisperPending = false;
+            facingBackTime = settle = whisperCountdown = whisperTimer = 0;
+            cameraRearBlend = 0;
+            endingElapsed = 0;
+            endingShot = -1;
+            approachSteps = 0;
+            endingRest.Clear();
+            endingHand = null;
+            transitionPayload = false;
+            transitionIgnored = false;
+            SetDoorOpen(true, 0);
+            SetDoorOpen(false, 0);
+            if (receipt) receipt.SetActive(true);
+            ApplyBeat();
+            motor.enabled = false;
+            motor.transform.position = new Vector3(0, 0.025f, Beginning);
+            motor.transform.rotation = Quaternion.identity;
+            motor.enabled = true;
+            character.localPosition = Vector3.zero;
+            character.localRotation = Quaternion.identity;
+            character.localScale = Vector3.one;
+            if (heroAnimator)
+            {
+                heroAnimator.enabled = true;
+                heroAnimator.Rebind();
+            }
+            RenderSettings.ambientLight = defaultAmbient;
+            if (carriageLight) carriageLight.intensity = 1.55f;
+            if (endingLight) endingLight.intensity = 0;
+            if (endingGroup) endingGroup.alpha = 0;
+            if (whisperGroup) whisperGroup.alpha = 0;
+            if (phoneNotice) phoneNotice.alpha = 0;
+            if (staffSilhouette) staffSilhouette.SetActive(false);
+            if (phoneGlow) phoneGlow.intensity = 0;
+            if (receiptDuplicate) receiptDuplicate.SetActive(false);
+            if (cupRow) cupRow.SetActive(false);
+            if (coatProp) coatProp.SetActive(false);
+            if (seatPhoneScreen)
+            {
+                seatPhoneScreen.enabled = false;
+                seatPhoneScreen.SetPropertyBlock(null);
+            }
+            if (seatPhone) seatPhone.SetActive(false);
+            if (fade)
+            {
+                fade.alpha = 0;
+                fade.blocksRaycasts = false;
+            }
+            SetPrompt("");
+            if (view)
+            {
+                view.fieldOfView = 57;
+                view.transform.position = RideCameraPosition();
+                cameraVelocity = Vector3.zero;
+            }
             currentWash = Current.wash;
             currentSky = Current.outside;
             trainAudio.volume = Current.trainVolume;
-            view.transform.position = RideCameraPosition();
-            cameraVelocity = Vector3.zero;
         }
 
-        private void ApplyPhase()
+        private void EnsureBeats()
         {
-            inspected = Current.prop == null;
-            gate = GateKind.None;
-            revealTime = holdProgress = poseReveal = suppressActivateUntil = 0;
-            settling = pointerHeld = propReturning = false;
-            if (clockText) clockText.text = "00:00";
-            if (chapterMix != null && phase < chapterMix.Length && chapterMix[phase])
-                chapterMix[phase].TransitionTo(phase == 0 ? 0.05f : 0.72f);
-            voice.Stop();
-            motor.enabled = false;
-            motor.transform.position = new Vector3(0, 0.025f,
-                phase == phases.Length - 1 ? FinalStart : Beginning);
-            motor.enabled = true;
-            character.rotation = Quaternion.identity;
-            doorLeft.localPosition = leftClosed;
-            doorRight.localPosition = rightClosed;
-            for (int i = 0; i < phases.Length; i++)
-                if (phases[i].prop) phases[i].prop.SetActive(i == phase);
-            ResetPropTransforms();
-            PrepareMemoryLayout();
-            if (holdBar) holdBar.SetActive(false);
-            if (holdFill) holdFill.fillAmount = 0;
+            if (beats != null && beats.Length == 7) return;
+            beats = CreateBeats();
+        }
 
-            chapterText.text = $"{phase + 1:00}   /   {Current.title.ToUpperInvariant()}";
-            endingText.text = Current.reaction;
+        public static Beat[] CreateBeats() => new[]
+        {
+            MakeBeat("01", "23:42", false, "", "EXIT", "Last train home. Just stay awake.", "#a8b9ea", "#304a7c", 0.95f, 0.30f),
+            MakeBeat("02", "25:60", true, "receipts", "EXIT", "Something is off. Don't walk into it\u2014turn back.", "#a5b6e4", "#2e4777", -0.35f, 0.22f),
+            MakeBeat("03", "23:47", false, "", "EXIT", "Almost past the river.", "#a8b9ea", "#304a7c", 0.95f, 0.28f),
+            MakeBeat("04", "23:51", true, "office", "EXIT", "", "#8f958f", "#20252f", 0.66f, 0.16f, 3),
+            MakeBeat("05", "23:42", true, "overtime", "OVERTIME", "", "#8b93a1", "#05070e", 0.08f, 0.18f, 0, true, true),
+            MakeBeat("06", "23:54", false, "phone", "EXIT", "Two more stops.", "#b4bfd8", "#304a7c", 0.95f, 0.27f),
+            MakeBeat("07", "--:--", true, "self", "EXIT", "", "#a4aec4", "#05070e", 0f, 0.04f)
+        };
+
+        private static Beat MakeBeat(string car, string clock, bool anomaly, string kind, string sign, string whisper,
+            string wash, string sky, float travel, float volume, int lamps = 0, bool clocksBack = false, bool echo = false)
+            => new()
+            {
+                carLabel = car, clockStart = clock, isAnomaly = anomaly, anomalyKind = kind, frontSign = sign,
+                whisper = whisper, wash = ColorOf(wash), outside = ColorOf(sky), travelSpeed = travel,
+                trainVolume = volume, dimmedLamps = lamps, clockCountsBack = clocksBack, echoFootsteps = echo
+            };
+
+        private static Color ColorOf(string hex)
+        {
+            ColorUtility.TryParseHtmlString(hex, out Color result);
+            return result;
+        }
+
+        private void ApplyBeat()
+        {
+            seenThisVisit=false;
+            cameraRearBlend = 0;
+            travelSpeed = Current.travelSpeed;
+            if (view) view.transform.rotation = Quaternion.LookRotation(new Vector3(.12f, 1.04f, Beginning + 1.52f) - RideCameraPosition());
+            calmClues = false;
+            settled = false;
+            settle = 0;
+            facingBackTime = 0;
+            clockStep = 0;
+            clockTimer = 0;
+            chimeTimer = 0;
+            echoTimer = 0;
+            whisperPending = !string.IsNullOrEmpty(Current.whisper);
+            whisperCountdown = beatIndex == 0 ? 0.7f : 0.5f;
+            whisperTimer = 0;
+            if (whisperGroup) whisperGroup.alpha = 0;
+            if (clockText) clockText.text = Current.clockStart;
+            if (frontSignText) frontSignText.text = Current.frontSign;
+            ApplyClueEmphasis();
+            if (receiptDuplicate) receiptDuplicate.SetActive(!string.IsNullOrEmpty(Current.anomalyKind) && Current.anomalyKind == "receipts");
+            if (cupRow) cupRow.SetActive(Current.anomalyKind == "office");
+            if (coatProp) coatProp.SetActive(Current.anomalyKind == "self");
+            bool phoneSeat = Current.anomalyKind == "phone" || Current.anomalyKind == "self";
+            if (seatPhone)
+            {
+                seatPhone.transform.position = phoneRest;
+                seatPhone.SetActive(phoneSeat);
+                seatPhone.transform.localRotation = Current.anomalyKind == "phone" ? Quaternion.Euler(180, 0, 0) : Quaternion.identity;
+            }
+            if (seatPhoneScreen)
+            {
+                seatPhoneScreen.SetPropertyBlock(null);
+                seatPhoneScreen.enabled = Current.anomalyKind == "self";
+            }
+            if (phoneGlow) { phoneGlow.transform.position = phoneRest + Vector3.up * .13f; phoneGlow.intensity = Current.anomalyKind == "self" ? .075f : 0; }
+            if (staffSilhouette) staffSilhouette.SetActive(false);
+            if (music && Current.anomalyKind != "office" && music.isPlaying) music.Stop();
             SetPrompt("");
-            UpdateBeacon();
+            trainAudio.pitch = ConfusionPitch;
+        }
+
+        private float ConfusionPitch => confusionLevel >= 2 ? 0.94f : confusionLevel == 1 ? 0.97f : 1f;
+
+        private void ApplyClueEmphasis()
+        {
+            int boost = confusionLevel >= 2 ? 1 : 0;
+            if (clockText) clockText.fontSize = clockBaseSize + boost * 4;
+            if (frontSignText) frontSignText.fontSize = signBaseSize + boost * 2;
         }
 
         private void Move(Keyboard keyboard, float dt)
@@ -447,246 +504,132 @@ namespace LastTrainGame
             }
             direction = Vector3.ClampMagnitude(direction, 1);
 
+            float speed = confusionLevel >= 2 ? ConfusedWalkSpeed : WalkSpeed;
             Vector3 before = motor.transform.position;
-            motor.Move((direction.normalized * WalkSpeed + Vector3.down * 3) * dt);
+            motor.Move((direction.normalized * speed + Vector3.down * 3) * dt);
             Vector3 displacement = motor.transform.position - before;
             displacement.y = 0;
             bool walking = direction.sqrMagnitude > 0.1f && displacement.sqrMagnitude > 0.000001f;
             if (walking)
             {
-                hintDismissed = true;
                 Quaternion face = Quaternion.LookRotation(direction);
                 character.rotation = Quaternion.RotateTowards(character.rotation, face, dt * 530);
                 footsteps += displacement.magnitude;
                 if (footsteps >= 0.62f)
                 {
                     footsteps = 0;
-                    PlayCue(footstep, 0.19f);
+                    Step(.34f);
+                    if (Current.echoFootsteps && settle < 0.85f) echoTimer = 0.22f;
+                }
+            }
+
+            if (echoTimer > 0)
+            {
+                echoTimer -= dt;
+                if (echoTimer <= 0)
+                {
+                    echoTimer = 0;
+                    PlayCue(footstep, 0.09f * (1 - settle));
                 }
             }
 
             walkBlend = Mathf.MoveTowards(walkBlend, walking ? 1 : 0, dt * 7);
         }
 
-        private void CheckTarget(bool use)
+        private void UpdateRide(float dt)
         {
-            if (!inspected && Current.prop && InReach(Current.prop.transform.position))
-            {
-                SetPrompt(PromptForCurrentProp());
-                if (use) BeginInteract();
-                return;
-            }
+            Vector3 flat = character.forward;
+            flat.y = 0;
+            if (flat.sqrMagnitude < 0.001f) flat = Vector3.forward;
+            bool facingBack = Vector3.Dot(flat.normalized, Vector3.back) >= FaceBackDot;
+            facingBackTime = facingBack ? facingBackTime + dt : 0;
+            bool shouldSettle = facingBackTime >= FaceBackHold;
+            if (shouldSettle != settled) settled = shouldSettle;
+            float settleSeconds = reducedMotion ? 0.35f : 0.8f;
+            settle = Mathf.MoveTowards(settle, settled ? 1f : 0f, dt / settleSeconds);
 
-            if (InReach(exit.position))
+            float back = Mathf.Clamp01(Vector3.Dot(flat.normalized, Vector3.back));
+            float targetRear = back > 0.35f ? 1f : 0f;
+            cameraTransition = reducedMotion ? 0.25f : 0.55f;
+            cameraRearBlend = Mathf.MoveTowards(cameraRearBlend, targetRear, dt / cameraTransition);
+
+            if (Current.clockCountsBack && !calmClues)
             {
-                bool final = phase == phases.Length - 1;
-                SetPrompt(inspected
-                    ? (final ? "E   /   The last door" : "E   /   Open door")
-                    : "Door locked   /   Something is still here");
-                if (use && inspected)
+                clockTimer += dt;
+                if (clockTimer >= 2.5f)
                 {
-                    elapsed = 0;
-                    if (final)
-                    {
-                        SetScreen(ScreenState.Decision);
-                    }
-                    else
-                    {
-                        PlayCue(door, 0.46f);
-                        SetScreen(ScreenState.Transition);
-                    }
+                    clockTimer -= 2.5f;
+                    clockStep = Mathf.Min(2, clockStep + 1);
+                    if (clockText) clockText.text = StepClock(Current.clockStart, clockStep);
                 }
-                else if (use)
+            }
+
+            // Restore the ordinary carriage behind her without changing the correct exit.
+            bool calm = Current.isAnomaly && settle > .65f;
+            if (calmClues != calm)
+            {
+                calmClues = calm;
+                if (clockText) clockText.text = calm ? "23:42" : Current.clockCountsBack
+                    ? StepClock(Current.clockStart, clockStep) : Current.clockStart;
+                if (frontSignText) frontSignText.text = calm ? "EXIT" : Current.frontSign;
+                if (receiptDuplicate) receiptDuplicate.SetActive(!calm && Current.anomalyKind == "receipts");
+                if (cupRow) cupRow.SetActive(!calm && Current.anomalyKind == "office");
+                if (coatProp) coatProp.SetActive(!calm && Current.anomalyKind == "self");
+                if (seatPhoneScreen) seatPhoneScreen.enabled = !calm && Current.anomalyKind == "self";
+            }
+            if (phoneGlow) phoneGlow.intensity = Current.anomalyKind == "self" ? .075f * (1 - settle) : 0;
+
+            if (Current.anomalyKind == "self")
+            {
+                chimeTimer += dt;
+                if (chimeTimer >= 5f)
                 {
-                    PlayCue(confirm, 0.10f);
-                    Trace("locked door");
+                    chimeTimer = 0;
+                    PlayCue(chime, Mathf.Max(0f, 0.13f * (1f - settle)));
                 }
-                return;
             }
 
-            SetPrompt("");
-        }
-
-        private string PromptForCurrentProp()
-        {
-            switch (phase)
+            if (whisperPending)
             {
-                case 0: return "E   /   Flip the ticket";
-                case 1: return "Hold E   /   Steady the photograph";
-                case 2: return "E   /   Wake the phone";
-                default: return $"E   /   Inspect {Current.item}";
-            }
-        }
-
-        private void SetPrompt(string text)
-        {
-            if (promptText) promptText.text = text;
-            if (promptPlate) promptPlate.SetActive(!string.IsNullOrEmpty(text));
-        }
-
-        private void CapturePropRest()
-        {
-            propRestPosition = new Vector3[phases.Length];
-            propRestRotation = new Quaternion[phases.Length];
-            for (int i = 0; i < phases.Length; i++)
-            {
-                if (!phases[i].prop) continue;
-                propRestPosition[i] = phases[i].prop.transform.localPosition;
-                propRestRotation[i] = phases[i].prop.transform.localRotation;
-            }
-        }
-
-        private void ResetPropTransforms()
-        {
-            for (int i = 0; i < phases.Length; i++)
-            {
-                if (!phases[i].prop) continue;
-                phases[i].prop.transform.localPosition = propRestPosition[i];
-                phases[i].prop.transform.localRotation = propRestRotation[i];
-            }
-        }
-
-        private void PrepareMemoryLayout()
-        {
-            bool drafts = phase == 2 && HasDrafts;
-            if (draftPanel) draftPanel.gameObject.SetActive(drafts);
-            if (draftPromptText) draftPromptText.gameObject.SetActive(drafts);
-            if (draftButtonA)
-            {
-                SetButtonLabel(draftButtonA, draftA);
-                draftButtonA.gameObject.SetActive(drafts);
-            }
-            if (draftButtonB)
-            {
-                SetButtonLabel(draftButtonB, draftB);
-                draftButtonB.gameObject.SetActive(drafts);
-            }
-            if (draftAckText)
-            {
-                draftAckText.text = "";
-                draftAckText.gameObject.SetActive(false);
-            }
-            if (reactionText) reactionText.gameObject.SetActive(!drafts);
-            if (continueButton) continueButton.gameObject.SetActive(!drafts);
-        }
-
-        private static void SetButtonLabel(Button button, string text)
-        {
-            if (!button) return;
-            Text label = button.GetComponentInChildren<Text>(true);
-            if (label) label.text = text;
-        }
-
-        private void BeginInteract()
-        {
-            if (state != ScreenState.Ride || inspected || !Current.prop) return;
-            gate = phase == 1 ? GateKind.Hold : GateKind.Tap;
-            revealTime = holdProgress = poseReveal = 0;
-            settling = propReturning = false;
-            SetScreen(ScreenState.Interact);
-            SetPrompt(gate == GateKind.Hold ? "Hold E   /   Steady the photograph" : "E   /   " + InteractVerb());
-            if (holdBar) holdBar.SetActive(gate == GateKind.Hold);
-            if (holdFill) holdFill.fillAmount = 0;
-            PlayCue(confirm, 0.20f);
-            Trace("interaction start");
-        }
-
-        private string InteractVerb() => phase == 0 ? "Flip the ticket" : phase == 2 ? "Wake the phone" : "Inspect";
-
-        private void UpdateInteract(bool held, float dt)
-        {
-            revealTime += dt;
-            switch (gate)
-            {
-                case GateKind.Tap:
+                if (beatIndex == 1)
                 {
-                    float duration = (phase == 0 ? 0.62f : 0.48f) * (reducedMotion ? 0.5f : 1);
-                    float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01(revealTime / duration));
-                    AnimateProp(t);
-                    if (t >= 1) CompleteReveal();
-                    break;
+                    if (motor.transform.position.z > -1f) ShowWhisper(Current.whisper);
                 }
-                case GateKind.Hold:
+                else
                 {
-                    if (settling)
-                    {
-                        float duration = 0.34f * (reducedMotion ? 0.5f : 1);
-                        float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01(revealTime / duration));
-                        if (t >= 1) CompleteReveal();
-                        break;
-                    }
-
-                    if (!held)
-                    {
-                        CancelInteract();
-                        break;
-                    }
-
-                    holdProgress = Mathf.MoveTowards(holdProgress, 1, dt / HoldSeconds);
-                    AnimateProp(Mathf.SmoothStep(0, 1, holdProgress));
-                    if (holdFill) holdFill.fillAmount = holdProgress;
-                    if (holdProgress >= 1)
-                    {
-                        settling = true;
-                        revealTime = 0;
-                        PlayCue(confirm, 0.16f);
-                    }
-                    break;
+                    whisperCountdown -= dt;
+                    if (whisperCountdown <= 0) ShowWhisper(beatIndex==5 && !Replied ? "Ponselku di kursi... Ibu masih menunggu kabar." : Current.whisper);
                 }
-                default:
-                    CancelInteract();
-                    break;
+            }
+
+            if (whisperGroup && whisperGroup.alpha > 0)
+            {
+                whisperTimer += dt;
+                float alpha = whisperTimer < 0.35f ? whisperTimer / 0.35f
+                    : whisperTimer > 3.1f ? Mathf.Clamp01(1 - (whisperTimer - 3.1f) / 0.7f) : 1f;
+                whisperGroup.alpha = alpha;
+                if (whisperTimer >= 3.8f) whisperGroup.alpha = 0;
             }
         }
 
-        private void AnimateProp(float reveal)
+        private void ShowWhisper(string text)
         {
-            if (!Current.prop) return;
-            poseReveal = reveal;
-            Transform prop = Current.prop.transform;
-            Vector3 rest = propRestPosition[phase];
-            Quaternion spin = propRestRotation[phase];
-            if (phase == 0)
-            {
-                prop.localPosition = rest + Vector3.up * (0.07f * reveal);
-                prop.localRotation = spin * Quaternion.Euler(180f * reveal, 0, 0);
-            }
-            else if (phase == 1)
-            {
-                prop.localPosition = rest + Vector3.up * (0.05f * reveal);
-                prop.localRotation = spin * Quaternion.Euler(-18f * reveal, 0, 0);
-            }
-            else
-            {
-                prop.localPosition = rest + Vector3.up * (0.035f * reveal);
-                prop.localRotation = spin * Quaternion.Euler(-12f * reveal, 0, 0);
-            }
+            if (string.IsNullOrEmpty(text)) return;
+            whisperPending = false;
+            whisperTimer = 0;
+            if (whisperText) whisperText.text = text;
+            if (whisperGroup) whisperGroup.alpha = 0.001f;
+            PlayCue(confirm, 0.06f);
         }
 
-        private void CancelInteract(bool snap = false)
+        private static string StepClock(string start, int minutesBack)
         {
-            suppressActivateUntil = Time.unscaledTime + 0.22f;
-            gate = GateKind.None;
-            holdProgress = poseReveal = revealTime = 0;
-            settling = pointerHeld = false;
-            if (holdBar) holdBar.SetActive(false);
-            if (holdFill) holdFill.fillAmount = 0;
-            if (snap) ResetPropTransforms();
-            else propReturning = true;
-            SetPrompt("");
-            SetScreen(ScreenState.Ride);
-            Trace("interaction cancelled");
-        }
-
-        private void CompleteReveal()
-        {
-            if (!Current.prop) { CancelInteract(); return; }
-            inspected = true;
-            gate = GateKind.None;
-            holdProgress = 1;
-            if (holdBar) holdBar.SetActive(false);
-            SetPrompt("");
-            OpenMemory();
+            string[] parts = start.Split(':');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out int hour) || !int.TryParse(parts[1], out int minute))
+                return start;
+            int total = (hour * 60 + minute - minutesBack) % (24 * 60);
+            if (total < 0) total += 24 * 60;
+            return $"{total / 60:00}:{total % 60:00}";
         }
 
         private bool InReach(Vector3 point)
@@ -696,252 +639,644 @@ namespace LastTrainGame
             return delta.sqrMagnitude <= InspectRange * InspectRange;
         }
 
-        private void OpenMemory()
+        private void CheckDoors(bool use)
         {
-            Vector3 direction = Current.prop.transform.position - motor.transform.position;
-            direction.y = 0;
-            if (direction.sqrMagnitude > 0.005f) character.rotation = Quaternion.LookRotation(direction);
-            memoryLabel.text = string.IsNullOrEmpty(Current.label)
-                ? Current.item.ToUpperInvariant() : Current.label;
-            memoryText.text = Current.memory;
-            reactionText.text = Current.reaction;
-            bool hasImage = Current.item == "photograph" && memoryPhoto.texture != null;
-            memoryPhoto.gameObject.SetActive(hasImage);
-            memoryText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, hasImage ? 282 : 478);
-            PrepareMemoryLayout();
-            PlayCue(chime ? chime : confirm, phase == 2 ? 0.12f : 0.30f);
-            PlayDialogue();
-            SetScreen(ScreenState.Memory);
+            bool front = exit && InReach(exit.position);
+            bool rear = rearExit && InReach(rearExit.position);
+            if (front)
+            {
+                SetPrompt(usingPad ? "A   /   Step forward" : "E   /   Step forward");
+                if (use) ChooseDoor(true);
+                return;
+            }
+            if (rear && beatIndex > 0)
+            {
+                SetPrompt(usingPad ? "A   /   Step back" : "E   /   Step back");
+                if (use) ChooseDoor(false);
+                return;
+            }
+            var item=NearestObject();
+            SetPrompt(item ? (usingPad ? "A" : "E") + "   /   Examine " + ObjectName(item) : "");
+            if (use && item) Examine(item);
         }
 
-        private void LateUpdate()
+        private void SetPrompt(string text)
         {
-            if (state != ScreenState.Memory || phase > 1 || !handPhone || !Current.prop) return;
-            // The same palm socket carries the printed keepsakes, with the print facing Yuna.
-            Transform grip = handPhone.transform.parent;
-            Vector3 towardFace = character.TransformPoint(0, 1.53f, 0) - grip.position;
-            Quaternion pose = Quaternion.LookRotation(-towardFace, Vector3.up) * Quaternion.Euler(-90, 0, 0);
-            Current.prop.transform.SetPositionAndRotation(grip.position + character.up * 0.025f, pose);
+            if (promptText) promptText.text = text;
+            if (promptPlate) promptPlate.SetActive(!string.IsNullOrEmpty(text));
+        }
+
+        private void ChooseDoor(bool isFront)
+        {
+            if (state != ScreenState.Ride) return;
+            bool last = beatIndex == beats.Length - 1;
+            if (!Current.isAnomaly && isFront)
+            {
+                // Coherent carriage -> stepping forward is correct.
+                confusionLevel = 0;
+                BeginTransition(true, true, last, false, false);
+            }
+            else if (Current.isAnomaly && !isFront)
+            {
+                // Fractured carriage -> listening to suspicion and turning back is correct.
+                confusionLevel = 0;
+                BeginTransition(false, true, last, false, false);
+            }
+            else if (Current.isAnomaly && isFront)
+            {
+                // Pushing forward into an anomaly ignores suspicion -> easy path toward Bad Ending 01.
+                // Exception: if the player already looped deeply and met the Shinigami twice, walking into Car 07's front door triggers Secret Ending 03.
+                if (last && LoopCount >= 4 && Meetings >= 2)
+                {
+                    confusionLevel = 2;
+                    BeginTransition(true, false, false, true, false);
+                    return;
+                }
+                IgnoredAnomalies++;
+                confusionLevel = Mathf.Min(2, confusionLevel + 1);
+                BeginTransition(true, true, last, true, true);
+            }
+            else
+            {
+                // Stepping back in a normal carriage pulls Yuna deeper into the midnight loop (Secret Ending 03 path).
+                LoopCount++;
+                confusionLevel = Mathf.Min(2, confusionLevel + 1);
+                BeginTransition(false, false, false, true, false);
+            }
+        }
+
+        private void BeginTransition(bool front, bool advance, bool toEnding, bool wrong, bool ignored)
+        {
+            transitionFront = front;
+            transitionAdvance = advance;
+            transitionToEnding = toEnding;
+            transitionPayload = false;
+            transitionIgnored = ignored;
+            elapsed = 0;
+
+            SetPrompt("");
+            SetDoorOpen(front, 0);
+            OpenPassage(front);
+            SetScreen(ScreenState.Transition);
+            fade.alpha = 0;
+            fade.blocksRaycasts = true;
+            if (wrong)
+            {
+                float priorPitch = cues.pitch;
+                cues.pitch = 0.78f;
+                PlayCue(door, 0.34f);
+                cues.pitch = priorPitch;
+                ApplyClueEmphasis();
+            }
+            else
+            {
+                PlayCue(door, toEnding ? 0.32f : 0.46f);
+            }
+            trainAudio.pitch = ConfusionPitch;
+        }
+
+        private void SetDoorOpen(bool front, float amount)
+        {
+            if (front)
+            {
+                if (doorLeft) doorLeft.localPosition = leftClosed + Vector3.left * (amount * 0.56f);
+                if (doorRight) doorRight.localPosition = rightClosed + Vector3.right * (amount * 0.56f);
+            }
+            else
+            {
+                if (rearDoorLeft) rearDoorLeft.localPosition = rearLeftClosed + Vector3.left * (amount * 0.56f);
+                if (rearDoorRight) rearDoorRight.localPosition = rearRightClosed + Vector3.right * (amount * 0.56f);
+            }
         }
 
         private void UpdateTransition(float dt)
         {
             elapsed += dt;
-            if (fade.blocksRaycasts) OpenDoor(Mathf.SmoothStep(0, 1, elapsed / 0.55f));
-            fade.alpha = Mathf.Clamp01((elapsed - 0.22f) / 0.52f);
-            if (elapsed < 0.81f) return;
-            if (fade.blocksRaycasts)
+            if (transitionIgnored && !transitionPayload)
             {
-                fade.blocksRaycasts = false;
-                phase++;
-                ApplyPhase();
+                // Ignored suspicion: cold forward passage with no warm memory flashback, pushing Yuna closer to exhaustion.
+                TravelCamera();
+                fade.alpha = Mathf.SmoothStep(0, 1, (elapsed - 1.55f) / .5f);
+                if (elapsed < 2.05f) return;
+                ClosePassage();
+                watcher.gameObject.SetActive(false);
+                SetDoorOpen(transitionFront, 0);
+                transitionPayload = true;
+                beatIndex++;
+                motor.enabled = false;
+                motor.transform.SetPositionAndRotation(new Vector3(0, .025f, Beginning), Quaternion.identity);
+                motor.enabled = true;
+                character.localRotation = Quaternion.identity;
+                cameraVelocity = Vector3.zero;
+                if (transitionToEnding)
+                {
+                    Outcome = Finale.Exhausted;
+                    BeginTerminal();
+                    fade.alpha = 0;
+                    elapsed = 0;
+                    return;
+                }
+                ApplyBeat();
                 view.transform.position = RideCameraPosition();
-                Vector3 p = motor.transform.position;
-                view.transform.rotation = Quaternion.LookRotation(new Vector3(0.12f, 1.04f, p.z + 1.52f) - view.transform.position);
                 currentWash = Current.wash;
                 currentSky = Current.outside;
-                cameraVelocity = Vector3.zero;
+                ShowWhisper(DenialWhispers[(IgnoredAnomalies - 1) % DenialWhispers.Length]);
+                elapsed = 0;
             }
-            fade.alpha = 1 - Mathf.Clamp01((elapsed - 0.81f) / 0.72f);
-            if (fade.alpha <= 0) SetScreen(ScreenState.Ride);
+            else if (!transitionAdvance && !transitionPayload)
+            {
+                // Looping inside the mysterious train: Shinigami appears on loops 2, 4, and 6 (or Car 07 final confrontation).
+                TravelCamera();
+                bool revealWatcher = (LoopCount >= 2 && LoopCount % 2 == 0) || (beatIndex == beats.Length - 1 && LoopCount >= 4 && Meetings >= 2);
+                if (revealWatcher && elapsed >= .82f)
+                {
+                    ShowWatcherInDoor();
+                    if (Meetings >= 3 && LoopCount >= 4) { BeginLost(); return; }
+                }
+                float holdDuration = revealWatcher ? 2.7f : 2.15f;
+                fade.alpha = Mathf.SmoothStep(0, 1, (elapsed - (holdDuration - 0.5f)) / .5f);
+                if (elapsed < holdDuration) return;
+                ClosePassage();
+                watcher.gameObject.SetActive(false);
+                SetDoorOpen(transitionFront, 0);
+                transitionPayload = true;
+                motor.enabled = false;
+                motor.transform.SetPositionAndRotation(new Vector3(0, .025f, Beginning), Quaternion.identity);
+                motor.enabled = true;
+                character.localRotation = Quaternion.identity;
+                ApplyBeat();
+                view.transform.position = RideCameraPosition();
+                cameraVelocity = Vector3.zero;
+                currentWash = Current.wash;
+                currentSky = Current.outside;
+                string loopLine = LoopCount switch
+                {
+                    1 => "Tunggu... gerbong ini seperti baru saja kulewati.",
+                    2 => "Ada sosok bermasker di gerbong sebelah... matanya terus mengikutiku.",
+                    3 => "Jamnya berhenti di 00:00. Berapa kali aku sudah berputar?",
+                    4 => "Dua kali. Dia makin dekat... ada sesuatu di balik loop ini.",
+                    _ => "Rel kereta menghilang... satu putaran lagi dan aku melewati batasnya."
+                };
+                ShowWhisper(loopLine);
+                whisperPending = false;
+                elapsed = 0;
+            }
+            float alpha = 1 - Mathf.SmoothStep(0, 1, elapsed / .8f);
+            if (transitionAdvance && !transitionIgnored) memoryFrame.alpha = alpha;
+            else fade.alpha = alpha;
+            if (alpha > 0) return;
+            ClosePassage();
+            SetScreen(ScreenState.Ride);
         }
 
-        private void UpdateEnding(Keyboard keyboard, float dt)
+        private void BeginTerminal()
         {
-            elapsed += dt;
-            if (!daylightOpened)
-                character.rotation = Quaternion.RotateTowards(character.rotation, Quaternion.identity, dt * 80);
-
-            float doorOpening = Mathf.SmoothStep(0, 1, (elapsed - 4.12f) / 1.1f);
-            OpenDoor(doorOpening);
-            if (!finalDoorCue && elapsed >= 4.12f)
-            {
-                finalDoorCue = true;
-                PlayCue(door, 0.41f);
-            }
-            sunriseLight.intensity = doorOpening * 2.3f;
-            if (!finalMusicStarted && elapsed > 3.7f)
-            {
-                finalMusicStarted = true;
-                if (music.clip) music.Play();
-            }
-
-            if (elapsed < DoorReadyTime)
-            {
-                endingText.color = new Color(1, 0.94f, 0.87f, Mathf.SmoothStep(0, 1, elapsed / 0.45f));
-                return;
-            }
-
-            if (!doorFrame)
-            {
-                doorFrame = true;
-                cameraVelocity = Vector3.zero;
-                return;
-            }
-            doorFrameBlend = Mathf.Clamp01((elapsed - DoorReadyTime) / (reducedMotion ? 0.30f : 1.20f));
-
-            if (!daylightOpened)
-            {
-                if (elapsed < DoorReadyTime + (reducedMotion ? 0.34f : 1.25f)) return;
-                daylightOpened = true;
-                if (clockText) clockText.text = "00:01";
-                finalBarrier.enabled = false;
-                handPhone.SetActive(false);
-                PlayCue(chime, 0.27f);
-                endingText.text = "Walk toward the dawn";
-                endingText.color = Color.white;
-                Trace("door open");
-            }
-
-            if (departureFade < 0)
-            {
-                Move(keyboard, dt);
-                if (motor.transform.position.z < ExitThreshold) return;
-                departureFade = 0;
-                endingText.text = "";
-            }
-
-            departureFade += dt;
-            fade.alpha = Mathf.SmoothStep(0, 1, departureFade / 0.95f);
-            if (fade.alpha < 1) return;
+            if (clockText) clockText.text = "00:18";
+            if (frontSignText) frontSignText.text = "EXIT";
+            endingElapsed = 0;
+            endingShot = -1;
+            approachSteps = 0;
+            endingRest.Clear();
+            endingHand = null;
+            if (fade) fade.alpha = 1;
+            fade.blocksRaycasts = false;
             trainAudio.Stop();
+            music.Stop();
+            cues.Stop();
             voice.Stop();
-            elapsed = 0;
-            epilogueTitle.alpha = 0;
-            if (epilogueLine) epilogueLine.alpha = 0;
-            SetScreen(ScreenState.Epilogue);
+            trainAudio.pitch = 1f;
+            SetDoorOpen(true, 1);
+            if (rearDoorLeft) rearDoorLeft.localPosition = rearLeftClosed;
+            if (rearDoorRight) rearDoorRight.localPosition = rearRightClosed;
+            if (endingLight)
+            {
+                endingLight.intensity = 0;
+                endingLight.color = ColorOf("#dfe7f5");
+            }
+            if (carriageLight)
+            {
+                carriageLight.color = ColorOf("#c9d1df");
+                carriageLight.intensity = 1.30f;
+            }
+            RenderSettings.ambientLight = ColorOf("#6f788c");
+            motor.enabled = false;
+            motor.transform.position = new Vector3(1.0f, 0f, 4.80f);
+            motor.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+            character.localPosition = Vector3.zero;
+            character.localRotation = Quaternion.identity;
+            if (heroAnimator)
+            {
+                heroAnimator.Rebind();
+                heroAnimator.Update(0);
+                heroAnimator.enabled = false;
+            }
+            PoseSeatedYuna();
+            if (seatPhone)
+            {
+                seatPhone.SetActive(true);
+                seatPhone.transform.localRotation = Quaternion.identity;
+            }
+            if (coatProp)
+            {
+                coatProp.SetActive(true);
+                coatProp.transform.position = new Vector3(1.03f, 0.52f, 4.04f);
+            }
+            if (seatPhoneScreen)
+            {
+                seatPhoneScreen.enabled = true;
+                TintScreen(Color.black);
+            }
+            if (phoneGlow)
+            {
+                phoneGlow.transform.position = seatPhone.transform.position + Vector3.up * .13f;
+                phoneGlow.intensity = 0;
+            }
+            if (staffSilhouette) staffSilhouette.SetActive(true);
+            SetScreen(ScreenState.TerminalEnding);
+            if (endingGroup) endingGroup.alpha = 0;
+            if (phoneNotice) phoneNotice.alpha = 0;
+            if (view)
+            {
+                view.fieldOfView = 57;
+                view.transform.position = new Vector3(-0.34f, 1.60f, 1.05f);
+                cameraVelocity = Vector3.zero;
+            }
+            currentWash = ColorOf("#c9d1df");
+            currentSky = ColorOf("#05070e");
+        }
+
+        private void PoseSeatedYuna()
+        {
+            if (!heroAnimator || !character) return;
+            var bones = heroAnimator.GetComponentsInChildren<Transform>(true);
+            foreach (Transform bone in bones)
+            {
+                if (!endingRest.ContainsKey(bone.name)) endingRest[bone.name] = bone.localRotation;
+            }
+            Pose("Hips", 5, 0, 0);
+            Pose("Chest", 9, 0, -4);
+            Pose("Head", 17, 6, 7);
+            Pose("Tail", -10, 0, 4);
+            Pose("Left_UpperLeg", -78, 0, -6);
+            Pose("Right_UpperLeg", -73, 0, 6);
+            Pose("Left_LowerLeg", 72, 0, 0);
+            Pose("Right_LowerLeg", 67, 0, 0);
+            Pose("Left_Foot", 8, 0, 0);
+            Pose("Right_Foot", 6, 0, 0);
+            Pose("Left_UpperArm", 5, 0, -7);
+            Pose("Right_UpperArm", 16, 0, -13);
+            Pose("Left_LowerArm", -36, 0, 0);
+            Pose("Right_LowerArm", -29, 0, 0);
+            Pose("Left_Hand", 0, 0, 0);
+            Pose("Right_Hand", 0, 0, 0);
+
+            Transform hips = FindBone("Hips");
+            if (hips) character.position += Vector3.up * (0.545f - hips.position.y);
+
+            endingHand = FindBone("Right_Hand");
+            if (seatPhone)
+            {
+                Vector3 hand = endingHand ? endingHand.position : motor.transform.position + new Vector3(0, 0.55f, -0.3f);
+                seatPhone.transform.position = new Vector3(
+                    Mathf.Clamp(hand.x - .06f, .86f, 1.05f), 0.492f, 5.125f);
+            }
+            endingRest.Clear();
+        }
+
+        private Transform FindBone(string name)
+        {
+            if (!heroAnimator) return null;
+            foreach (Transform bone in heroAnimator.GetComponentsInChildren<Transform>(true))
+            {
+                if (bone.name == name || bone.name == name.Replace("_", "")) return bone;
+            }
+            return null;
+        }
+
+        private void Pose(string name, float x, float y, float z)
+        {
+            if (!endingRest.TryGetValue(name, out Quaternion rest))
+            {
+                Transform direct = FindBone(name);
+                if (!direct) return;
+                rest = direct.localRotation;
+            }
+            Transform bone = FindBone(name);
+            if (bone) bone.localRotation = rest * Quaternion.Euler(x, y, z);
+        }
+
+        private void UpdateEnding(float dt)
+        {
+            if (Outcome==Finale.Home || Outcome==Finale.Missing) { UpdateAlternate(dt); return; }
+            endingElapsed += dt;
+            float t = endingElapsed;
+            if (t < 1.2f)
+            {
+                memoryFrame.alpha = 1 - Mathf.SmoothStep(0, 1, t / 1.2f);
+            }
+            else if (t < 15f)
+            {
+                if (memoryFrame.gameObject.activeSelf) ClosePassage();
+                // Cross the shot boundary at black instead of abruptly darkening the frame.
+                float boundary = Mathf.Min(Mathf.Abs(t - 4.5f), Mathf.Abs(t - 8.5f));
+                fade.alpha = reducedMotion ? 1 - Mathf.SmoothStep(0, 1, boundary / .55f) : 0;
+            }
+
+            int shot = t < 4.5f ? 0 : t < 8.5f ? 1 : t < 15f ? 2 : 3;
+            if (shot != endingShot) StartShot(shot);
+
+            if (shot == 0)
+            {
+                if (approachSteps < 2 && t >= (approachSteps == 0 ? 0.62f : 1.46f))
+                {
+                    approachSteps++;
+                    Step(.21f);
+                }
+                float u = reducedMotion ? 0.55f : Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / 4.5f));
+                Vector3 position = Vector3.Lerp(new Vector3(-0.34f, 1.60f, 1.05f), new Vector3(-0.32f, 1.56f, 2.25f), u);
+                Vector3 look = Vector3.Lerp(new Vector3(0.20f, 1.26f, 6.25f), new Vector3(0.97f, 0.68f, 4.86f),
+                    Mathf.SmoothStep(0, 1, Mathf.Clamp01((u - 0.10f) / 0.78f)));
+                AimCamera(position, look, dt, 0.5f);
+                view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, 57, dt * 10);
+                if (endingLight)
+                {
+                    endingLight.transform.position = new Vector3(0.38f, 2.14f, 6.38f);
+                    Vector3 sweep = Vector3.Lerp(new Vector3(0.0f, 0.95f, 3.0f), new Vector3(0.97f, 0.52f, 4.86f),
+                        Mathf.SmoothStep(0, 1, Mathf.Clamp01((u - 0.15f) / 0.7f)));
+                    endingLight.transform.rotation = Quaternion.LookRotation((sweep - endingLight.transform.position).normalized);
+                    endingLight.intensity = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / 1.6f)) * 2.35f;
+                }
+                float cue = Mathf.Clamp01(Mathf.Min((t - 1.85f) / 0.55f, (4.28f - t) / 0.55f));
+                SetEndingLine("Excuse me... final stop.", cue);
+            }
+            else if (shot == 1)
+            {
+                float u = reducedMotion ? 1f : Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 4.5f) / 4.0f));
+                Vector3 position = Vector3.Lerp(new Vector3(0.06f, 1.34f, 3.22f), new Vector3(0.02f, 1.30f, 3.52f), u);
+                AimCamera(position, new Vector3(1.00f, 0.83f, 4.82f), dt, 0.45f);
+                view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, 52, dt * 10);
+                if (endingLight) endingLight.intensity = 2.05f;
+                float cue = Mathf.Clamp01(Mathf.Min((t - 5.55f) / 0.5f, (8.12f - t) / 0.45f));
+                SetEndingLine("Dispatch. Carriage seven. She's not breathing.", cue);
+            }
+            else if (shot == 2)
+            {
+                Vector3 phone = seatPhone ? seatPhone.transform.position : new Vector3(1.0f, 0.505f, 4.5f);
+                Vector3 position = phone + new Vector3(-0.36f, 0.43f, 0.08f);
+                AimCamera(position, phone + new Vector3(0.01f, -0.04f, -0.03f), dt, 0.32f);
+                view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, 43, dt * 6);
+                if (endingLight) endingLight.intensity = Mathf.MoveTowards(endingLight.intensity, 1.55f, dt * 1.2f);
+                float glow = Mathf.Clamp01((t - 8.55f) / 0.4f);
+                if (seatPhoneScreen)
+                {
+                    seatPhoneScreen.enabled = true;
+                    TintScreen(Color.Lerp(Color.black, ScreenLit, glow));
+                }
+                if (phoneGlow) phoneGlow.intensity = glow * 0.032f;
+                float notice = Mathf.Clamp01((t - 9.05f) / 0.45f);
+                if (phoneNotice) phoneNotice.alpha = notice;
+                SetEndingLine("", 0);
+            }
+            else
+            {
+                if (phoneNotice) phoneNotice.alpha = 1;
+                if (seatPhoneScreen)
+                {
+                    seatPhoneScreen.enabled = true;
+                    TintScreen(ScreenLit);
+                }
+                if (phoneGlow) phoneGlow.intensity = 0.032f;
+                fade.alpha = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - 15f) / 1.6f));
+                if (t >= 16.65f) FinishTerminal();
+            }
+        }
+
+        private void StartShot(int shot)
+        {
+            endingShot = shot;
+
+            if (endingGroup) endingGroup.alpha = 0;
+            if (shot < 2 && phoneNotice) phoneNotice.alpha = 0;
+        }
+
+        private void SetEndingLine(string text, float alpha)
+        {
+            if (endingText) endingText.text = text;
+            if (endingGroup) endingGroup.alpha = alpha;
+        }
+
+        private void AimCamera(Vector3 position, Vector3 look, float dt, float smooth)
+        {
+            if (!view) return;
+            if (reducedMotion)
+            {
+                view.transform.SetPositionAndRotation(position, Quaternion.LookRotation(look - position));
+                return;
+            }
+            view.transform.position = Vector3.SmoothDamp(view.transform.position, position, ref cameraVelocity,
+                smooth, 25, dt);
+            Quaternion aim = Quaternion.LookRotation(look - view.transform.position);
+            view.transform.rotation = Quaternion.Slerp(view.transform.rotation, aim, dt * 5.5f);
+        }
+
+        private void FinishTerminal()
+        {
             fade.alpha = 0;
-        }
-
-        private void PlayDialogue()
-        {
-            voice.Stop();
-            voice.clip = Current.dialogue;
-            if (voice.clip) voice.Play();
-        }
-
-        private void OpenDoor(float amount)
-        {
-            doorLeft.localPosition = leftClosed + Vector3.left * (amount * 0.56f);
-            doorRight.localPosition = rightClosed + Vector3.right * (amount * 0.56f);
-        }
-
-        private void UpdateBeacon()
-        {
-            Vector3 point = inspected || !Current.prop
-                ? exit.position + Vector3.up * 0.39f : Current.prop.transform.position;
-            beacon.gameObject.SetActive(state == ScreenState.Ride);
-            beacon.position = point + Vector3.up * 0.28f;
+            if (endingGroup) endingGroup.alpha = 0;
+            if (phoneNotice) phoneNotice.alpha = 0;
+            if (phoneGlow) phoneGlow.intensity = 0;
+            if (view) view.fieldOfView = 57;
+            ClosePassage();
+            RecordEndingDiscovery(Outcome);
+            if (endingTierLabel)
+            {
+                if (Outcome == Finale.Missing)
+                {
+                    endingTierLabel.text = "★   SECRET ENDING UNLOCKED   ·   LANGKA   ★";
+                    endingTierLabel.color = ColorOf("#ffd978");
+                    PlayCue(chime, 0.34f);
+                }
+                else if (Outcome == Finale.Home)
+                {
+                    endingTierLabel.text = "HAPPY ENDING   ·   SEDANG";
+                    endingTierLabel.color = ColorOf("#ffe4b5");
+                }
+                else
+                {
+                    endingTierLabel.text = "BAD ENDING   ·   MUDAH";
+                    endingTierLabel.color = ColorOf("#b8bed5");
+                }
+            }
+            resultLabel.text = Outcome == Finale.Home
+                ? "02  /  Pulang  ·  Yuna mendengarkan hatinya dan tiba dengan selamat di rumah."
+                : Outcome == Finale.Missing
+                ? "03  /  Hilang di Jam 00:00  ·  Kamu menemukan rahasia Penjaga Gerbong setelah tersesat lama di loop kereta."
+                : IgnoredAnomalies > 0
+                ? "01  /  Perhentian Terakhir  ·  Yuna mengabaikan kecurigaannya dan ditemukan kelelahan."
+                : "01  /  Perhentian Terakhir  ·  Pesan Ibu tak sempat terbalas.";
+            SetScreen(ScreenState.Finished);
         }
 
         private void Animate(float dt)
         {
             animationTime += dt;
-            beacon.Rotate(Vector3.up, dt * 47, Space.World);
-            beacon.localScale = Vector3.one * (0.075f + 0.018f * Mathf.Sin(animationTime * 4));
-            if (propReturning && Current.prop)
-            {
-                Transform prop = Current.prop.transform;
-                float ease = 1 - Mathf.Exp(-dt * 12);
-                prop.localPosition = Vector3.Lerp(prop.localPosition, propRestPosition[phase], ease);
-                prop.localRotation = Quaternion.Slerp(prop.localRotation, propRestRotation[phase], ease);
-                if ((prop.localPosition - propRestPosition[phase]).sqrMagnitude < 0.000001f
-                    && Quaternion.Angle(prop.localRotation, propRestRotation[phase]) < 0.2f)
-                {
-                    prop.localPosition = propRestPosition[phase];
-                    prop.localRotation = propRestRotation[phase];
-                    propReturning = false;
-                }
-            }
-            if (heroAnimator)
+            if (state == ScreenState.TerminalEnding) return;
+            if (heroAnimator && heroAnimator.enabled)
             {
                 heroAnimator.SetFloat("Walk", walkBlend);
-                heroAnimator.SetBool("Inspect", state == ScreenState.Interact || state == ScreenState.Memory
-                    || state == ScreenState.Decision || state == ScreenState.Ending && !daylightOpened);
+                heroAnimator.SetBool("Inspect", state == ScreenState.Inspect);
             }
-
             if (leftLeg && rightLeg && leftArm && rightArm)
             {
                 float swing = Mathf.Sin(animationTime * 9.5f) * 22 * walkBlend;
                 leftLeg.localRotation = Quaternion.Euler(swing, 0, 0);
                 rightLeg.localRotation = Quaternion.Euler(-swing, 0, 0);
                 leftArm.localRotation = Quaternion.Euler(-swing * 0.56f, 0, -6);
-                float inspectAngle = state == ScreenState.Memory ? -28
-                    : state == ScreenState.Interact ? -24 * Mathf.Max(poseReveal, 0.35f) : swing * 0.56f;
-                rightArm.localRotation = Quaternion.Slerp(rightArm.localRotation,
-                    Quaternion.Euler(inspectAngle, 0, 6), dt * 8);
+                rightArm.localRotation = Quaternion.Euler(swing * 0.56f, 0, 6);
             }
             if (ponytail) ponytail.localRotation = Quaternion.Euler(0, Mathf.Sin(animationTime * 4) * (3 + 8 * walkBlend), 0);
         }
 
         private void UpdateMood(float dt)
         {
-            currentWash = Color.Lerp(currentWash, Current.wash, dt * 3);
-            currentSky = Color.Lerp(currentSky, Current.outside, dt * 3);
+            if (!carriageLight) return;
+            if (backdrop)
+            {
+                bool fractured = Current.isAnomaly && (state == ScreenState.Ride || state == ScreenState.Transition);
+                float approach = Mathf.InverseLerp(Beginning, 4.8f, motor.transform.position.z);
+                float intensity = (.14f + .08f * beatIndex + .10f * confusionLevel + .06f * IgnoredAnomalies) * (.65f + approach);
+                float loopFracture = state == ScreenState.Ride && !Current.isAnomaly && LoopCount >= 3
+                    ? Mathf.Clamp01((LoopCount - 2) * 0.22f)
+                    : 0f;
+                backdrop.SetFloat("_Fracture", fractured ? Mathf.Clamp01(intensity) * (1f - settle) : loopFracture);
+            }
+            if (state == ScreenState.TerminalEnding || state == ScreenState.Finished)
+            {
+                carriageLight.color = currentWash;
+                if (backdrop)
+                {
+                    backdrop.SetColor("_SkyTint", currentSky);
+                    backdrop.SetFloat("_Travel", landscapeTravel);
+                }
+                return;
+            }
+
+            Color targetWash = Color.Lerp(Current.wash, beats[0].wash, settle * 0.72f);
+            if (confusionLevel >= 1)
+                targetWash = new Color(targetWash.r * 0.88f, targetWash.g * 0.88f, targetWash.b * 0.88f, 1);
+            targetWash.a = 1;
+            currentWash = Color.Lerp(currentWash, targetWash, dt * 3);
             carriageLight.color = currentWash;
+            carriageLight.intensity = Mathf.MoveTowards(carriageLight.intensity, 1.55f, dt * 2);
+
+            Color targetSky = Color.Lerp(Current.outside, beats[0].outside, settle * 0.7f);
+            currentSky = Color.Lerp(currentSky, targetSky, dt * 3);
+
             if (backdrop)
             {
                 backdrop.SetColor("_SkyTint", currentSky);
                 if (state != ScreenState.Pause)
                 {
-                    float targetSpeed = phase == 2 ? 0.53f : phase == 3 ? 0.75f : 0.95f;
-                    if (phase == 2 && Current.prop)
-                    {
-                        float distance = Mathf.Abs(Current.prop.transform.position.z - motor.transform.position.z);
-                        float near = Mathf.InverseLerp(4.2f, 0.9f, distance);
-                        targetSpeed = Mathf.Lerp(0.53f, 0.28f, near);
-                    }
-                    travelSpeed = Mathf.MoveTowards(travelSpeed, targetSpeed, dt * 0.40f);
+                    float targetTravel = Current.travelSpeed;
+                    if (Current.isAnomaly) targetTravel = Mathf.Lerp(Current.travelSpeed, beats[0].travelSpeed, settle);
+                    travelSpeed = Mathf.MoveTowards(travelSpeed, targetTravel, dt * 0.6f);
                     landscapeTravel += dt * travelSpeed * (reducedMotion ? 0.22f : 1);
                     backdrop.SetFloat("_Travel", landscapeTravel);
                 }
             }
-            float duck = voice.isPlaying ? 0.46f : 1;
-            trainAudio.volume = Mathf.MoveTowards(trainAudio.volume, Current.trainVolume * duck, dt * 0.8f);
-            music.volume = Mathf.MoveTowards(music.volume, 0.50f * duck, dt * 0.8f);
+
+            float volumeTarget = Current.trainVolume;
+            if (Current.isAnomaly) volumeTarget = Mathf.Lerp(Current.trainVolume, 0.12f, settle);
+            trainAudio.volume = Mathf.MoveTowards(trainAudio.volume, volumeTarget, dt * 0.8f);
+            trainAudio.pitch = Mathf.MoveTowards(trainAudio.pitch, ConfusionPitch, dt * 0.5f);
+
+            bool office = Current.anomalyKind == "office";
+            if (office)
+            {
+                EnsureHum();
+                if (humClip)
+                {
+                    if (music.clip != humClip) music.clip = humClip;
+                    music.loop = true;
+                    if (!music.isPlaying) music.Play();
+                }
+            }
+            else if (music.isPlaying && music.clip == humClip)
+            {
+                music.Stop();
+            }
+            float humTarget = office ? (1 - settle) * 0.55f : 0;
+            music.volume = Mathf.MoveTowards(music.volume, humTarget, dt * 0.8f);
+
+            if (dimmedLamps != null && dimmedLamps.Length > 0 && lampBlock != null)
+            {
+                float tint = Current.anomalyKind == "office" ? 1 - settle : 0;
+                if (confusionLevel >= 2) tint = Mathf.Sqrt(tint);
+                Color tintColor = Color.Lerp(LampBase, LampDim, tint);
+                foreach (Renderer lamp in dimmedLamps)
+                {
+                    if (!lamp) continue;
+                    lamp.GetPropertyBlock(lampBlock);
+                    lampBlock.SetColor("_BaseColor", tintColor);
+                    lampBlock.SetColor("_Color", tintColor);
+                    lamp.SetPropertyBlock(lampBlock);
+                }
+            }
+        }
+
+        private void EnsureHum()
+        {
+            if (humClip) return;
+            const int rate = 44100;
+            const int seconds = 2;
+            int samples = rate * seconds;
+            var data = new float[samples];
+            for (int i = 0; i < samples; i++)
+            {
+                float t = (float)i / rate;
+                data[i] = 0.10f * (Mathf.Sin(2 * Mathf.PI * 120 * t)
+                    + 0.35f * Mathf.Sin(2 * Mathf.PI * 242 * t)
+                    + 0.18f * Mathf.Sin(2 * Mathf.PI * 361 * t));
+            }
+            humClip = AudioClip.Create("Fluorescent hum", samples, 1, rate, false);
+            humClip.SetData(data, 0);
         }
 
         private Vector3 RideCameraPosition()
         {
             Vector3 p = motor.transform.position;
-            return new Vector3(-0.61f + p.x * 0.22f, 1.92f, Mathf.Max(-6.62f, p.z - 1.81f));
+            return new Vector3(Mathf.Clamp(-0.40f + p.x * 0.06f, -0.45f, 0.45f), 1.92f,
+                Mathf.Max(-6.62f, p.z - 1.81f));
         }
 
         private void UpdateCamera(float dt)
         {
+            if (state == ScreenState.Transition && !transitionPayload) return;
+            if (state == ScreenState.Inspect && examined)
+            {
+                Vector3 inspectPos = motor.transform.position;
+                Vector3 handFocus = handSocket ? handSocket.position : inspectPos + new Vector3(-0.16f, 1.24f, -0.18f);
+                // Frame Yuna and her held item cleanly on the left half of the viewport so the right-side card never covers them.
+                float camX = Mathf.Clamp(inspectPos.x - 0.34f, -0.52f, 0.52f);
+                float camZ = Mathf.Clamp(inspectPos.z - 0.96f, -6.35f, 6.35f);
+                Vector3 cam = new Vector3(camX, 1.46f, camZ);
+                Vector3 inspectLook = Vector3.Lerp(new Vector3(inspectPos.x, 1.32f, inspectPos.z), handFocus, 0.55f) + new Vector3(0.24f, -0.02f, 0f);
+                AimCamera(cam, inspectLook, dt, .22f);
+                return;
+            }
+            if (!view || state == ScreenState.TerminalEnding || state == ScreenState.Finished) return;
             Vector3 p = motor.transform.position;
-            Vector3 position = RideCameraPosition();
-            Vector3 look = new Vector3(p.x * 0.4f + 0.12f, 1.04f, p.z + 1.52f);
-            if (state == ScreenState.Memory)
-            {
-                float side = Mathf.Sign(Current.prop.transform.position.x);
-                position = new Vector3(-side * 0.89f, 1.46f, Mathf.Max(-6.52f, p.z - 0.78f));
-                look = new Vector3(p.x * 0.75f + side * 0.25f, 1.26f, p.z + 0.12f);
-                look += Vector3.Cross(Vector3.up, (look - position).normalized) * 0.34f;
-            }
-            else if (!reducedMotion && state == ScreenState.Decision)
-            {
-                position = new Vector3(-0.53f, 1.55f, Mathf.Min(6.55f, p.z + 0.82f));
-                look = new Vector3(p.x + 0.03f, 1.405f, p.z + 0.12f);
-            }
-            else if (state == ScreenState.Ending)
-            {
-                Vector3 shoulder = new Vector3(-0.30f + p.x * 0.18f, 1.55f, Mathf.Max(-6.62f, p.z - 2.60f));
-                Vector3 doorway = new Vector3(0.08f, 1.21f, 6.90f);
-                if (!reducedMotion)
-                {
-                    Vector3 closeUp = new Vector3(-0.54f, 1.50f, Mathf.Min(6.60f, p.z + 0.93f));
-                    Vector3 face = new Vector3(p.x, 1.49f, p.z + 0.07f);
-                    float t = Mathf.SmoothStep(0, 1, doorFrameBlend);
-                    position = Vector3.Lerp(closeUp, shoulder, t);
-                    look = Vector3.Lerp(face, doorway, t);
-                }
-                else if (doorFrame)
-                {
-                    position = shoulder;
-                    look = doorway;
-                }
-            }
+            float x = Mathf.Clamp(-0.40f + p.x * 0.06f, -0.45f, 0.45f);
+            var frontPosition = new Vector3(x, 1.92f, Mathf.Max(-6.62f, p.z - 1.81f));
+            var rearPosition = new Vector3(x, 1.92f, Mathf.Min(6.62f, p.z + 1.81f));
+            Vector3 position = Vector3.Lerp(frontPosition, rearPosition, cameraRearBlend);
+            // Lift over Yuna while the rear framing takes over; a straight lerp would pass through her head.
+            position.y += Mathf.Sin(cameraRearBlend * Mathf.PI) * 0.26f;
+
+            var frontLook = new Vector3(p.x * 0.4f + 0.12f, 1.04f, p.z + 1.52f);
+            var rearLook = new Vector3(p.x * 0.35f, 1.04f, p.z - 1.52f);
+            Vector3 look = Vector3.Lerp(frontLook, rearLook, cameraRearBlend);
+            look.y += Mathf.Sin(cameraRearBlend * Mathf.PI) * 0.06f;
 
             Transform cameraTransform = view.transform;
             cameraTransform.position = Vector3.SmoothDamp(cameraTransform.position, position, ref cameraVelocity, 0.21f, 25, dt);
@@ -952,21 +1287,16 @@ namespace LastTrainGame
         private void SetScreen(ScreenState next)
         {
             state = next;
-            menu.SetActive(next == ScreenState.Menu);
-            hud.SetActive(next == ScreenState.Ride || next == ScreenState.Interact);
-            memory.SetActive(next == ScreenState.Memory);
-            pause.SetActive(next == ScreenState.Pause);
-            credits.SetActive(next == ScreenState.Credits);
-            finished.SetActive(next == ScreenState.Finished);
-            ending.SetActive(next == ScreenState.Ending);
-            if (decision) decision.SetActive(next == ScreenState.Decision);
-            if (epilogue) epilogue.SetActive(next == ScreenState.Epilogue);
-            bool readingPhone = phase == 2 && next == ScreenState.Memory;
-            if (readingPhone) Current.prop.SetActive(false);
-            if (handPhone) handPhone.SetActive(readingPhone || next == ScreenState.Decision
-                || next == ScreenState.Ending && !daylightOpened);
-            fade.blocksRaycasts = next == ScreenState.Transition;
-            UpdateBeacon();
+            inspection.SetActive(next == ScreenState.Inspect);
+            if (menu) menu.SetActive(next == ScreenState.Menu);
+            if (hud) hud.SetActive(next == ScreenState.Ride);
+            if (pause) pause.SetActive(next == ScreenState.Pause);
+            if (credits) credits.SetActive(next == ScreenState.Credits);
+            if (finished) finished.SetActive(next == ScreenState.Finished);
+            if (ending) ending.SetActive(next == ScreenState.TerminalEnding);
+            if (phoneNotice) phoneNotice.gameObject.SetActive(next == ScreenState.TerminalEnding);
+            if (promptPlate && next != ScreenState.Ride) promptPlate.SetActive(false);
+            if (fade) fade.blocksRaycasts = next == ScreenState.Transition;
 
             Button fallback = DefaultButton();
             if (fallback && fallback.isActiveAndEnabled) fallback.Select();
@@ -974,14 +1304,24 @@ namespace LastTrainGame
             Trace(next.ToString());
         }
 
+        private void TintScreen(Color color)
+        {
+            if (!seatPhoneScreen) return;
+            screenBlock ??= new MaterialPropertyBlock();
+            seatPhoneScreen.GetPropertyBlock(screenBlock);
+            screenBlock.SetColor("_BaseColor", color);
+            screenBlock.SetColor("_Color", color);
+            seatPhoneScreen.SetPropertyBlock(screenBlock);
+        }
+
         private void PlayCue(AudioClip clip, float volume)
         {
-            if (clip) cues.PlayOneShot(clip, volume);
+            if (clip && cues) cues.PlayOneShot(clip, volume);
         }
 
         private void Trace(string marker)
         {
-            if (showStats) Debug.Log($"[Last Train QA] phase={phase + 1} {marker}");
+            if (showStats) Debug.Log($"[Last Train QA] beat={beatIndex} {marker}");
         }
 
         private void MeasureRide()
@@ -990,7 +1330,7 @@ namespace LastTrainGame
             statsTime += Time.unscaledDeltaTime;
             statsFrames++;
             if (statsTime < 4) return;
-            Debug.Log($"[Last Train QA] phase={phase + 1} fps={statsFrames / statsTime:F1} " +
+            Debug.Log($"[Last Train QA] beat={beatIndex} fps={statsFrames / statsTime:F1} " +
                 $"draws={(drawCalls.Valid ? drawCalls.LastValue : -1)} tris={(triangles.Valid ? triangles.LastValue : -1)} " +
                 $"canvas={UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
             statsFrames = 0;

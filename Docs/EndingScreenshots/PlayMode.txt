@@ -1,0 +1,150 @@
+[Last Train Editor QA] PASS — seven authored beats with the correct normal/anomaly flags
+[Last Train Editor QA] PASS — prompt, whisper, ending, phone and rear-door references are authored
+[Last Train Editor QA] PASS — anomaly props are authored and start hidden
+[Last Train Editor QA] PASS — right-mid lamp group is exposed
+[Last Train Editor QA] PASS — exterior uses the passing landscape shader after scene authoring
+[Last Train Editor QA] PASS — rail ambience and cues are connected
+[Last Train Editor QA] PASS — menu mute controls all audio
+[Last Train Editor QA] PASS — menu unmutes all audio
+[Last Train QA] beat=0 Ride
+[Last Train Editor QA] PASS — journey starts at the rear entrance
+[Last Train Editor QA] PASS — Beat 0 offers no rear-door prompt
+[Last Train QA] beat=0 fps=130.0 draws=82 tris=73226 canvas=1920x1080
+[Last Train Editor QA] PASS — Beat 0 anchors are authored
+[Last Train Editor QA] PASS — seven distinct homecoming illustrations
+[Last Train Editor QA] PASS — both heel samples bound
+[Last Train Editor QA] PASS — available interaction: receipt
+[Last Train QA] beat=0 Inspect
+[Last Train Editor QA] PASS — inspection holds position: receipt
+[Last Train QA] beat=0 Ride
+[Last Train QA] beat=0 Pause
+[Last Train Editor QA] PASS — pause suspends train audio
+[Last Train QA] beat=0 Ride
+[Last Train QA] beat=0 fps=101.4 draws=78 tris=72844 canvas=1920x1080
+[Last Train QA] beat=0 fps=24.0 draws=74 tris=72746 canvas=1920x1080
+[Last Train Editor QA] PASS — front door prompt appears within reach
+[Last Train QA] beat=0 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 0
+[Last Train Editor QA] PASS — memory after correct choice 0
+[Last Train QA] beat=1 Ride
+[Last Train Editor QA] PASS — Beat 1 shows the impossible clock
+[Last Train Editor QA] PASS — front door stays closed after crossing
+[Last Train Editor QA] PASS — Beat 1 duplicates the receipt
+[Last Train QA] beat=1 fps=115.0 draws=103 tris=82206 canvas=1920x1080
+[Last Train Editor QA] PASS — Beat 1 whispering guides the turn-back
+[Last Train QA] beat=1 fps=101.2 draws=92 tris=68520 canvas=1920x1080
+[Last Train Editor QA] PASS — settling never clears the anomaly decision
+[Last Train Editor QA] PASS — turning back clears the visible contradiction
+[Last Train Editor QA] PASS — window distortion settles when facing back
+[Last Train Editor QA] PASS — camera eases into the rear framing
+[Last Train Editor QA] PASS — facing forward restores the clue
+[Last Train QA] beat=1 fps=98.9 draws=71 tris=59850 canvas=1920x1080
+[Last Train Editor QA] PASS — rear door prompt appears inside the aisle
+[Last Train QA] beat=1 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 1
+[Last Train Editor QA] PASS — memory after correct choice 1
+[Last Train QA] beat=2 Ride
+[Last Train Editor QA] PASS — advancing returns Yuna to the rear entrance
+[Last Train Editor QA] PASS — rear door closes and next view faces forward
+[Last Train QA] beat=2 fps=102.9 draws=84 tris=73340 canvas=1920x1080
+[Last Train QA] beat=2 fps=118.5 draws=72 tris=72722 canvas=1920x1080
+[Last Train QA] beat=2 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 2
+[Last Train Editor QA] PASS — memory after correct choice 2
+[Last Train QA] beat=3 Ride
+[Last Train QA] beat=3 fps=95.4 draws=105 tris=83902 canvas=1920x1080
+[Last Train Editor QA] PASS — available interaction: coffee cups
+[Last Train QA] beat=3 Inspect
+[Last Train Editor QA] PASS — inspection holds position: coffee cups
+[Last Train QA] beat=3 Ride
+[Last Train Editor QA] PASS — Beat 3 authors the overtime cups as an anomaly
+[Last Train QA] beat=3 fps=108.7 draws=93 tris=81294 canvas=1920x1080
+[Last Train QA] beat=3 Transition
+[Last Train QA] beat=3 Ride
+[Last Train Editor QA] PASS — wrong front door retries the same beat from the entrance
+[Last Train Editor QA] PASS — first confusion whisper is authored
+[Last Train QA] beat=3 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 3
+[Last Train Editor QA] PASS — memory after correct choice 3
+[Last Train QA] beat=4 Ride
+[Last Train Editor QA] PASS — clearing the beat resets confusion
+[Last Train QA] beat=4 fps=98.4 draws=105 tris=81864 canvas=1920x1080
+[Last Train Editor QA] PASS — overtime sign and backwards clock
+[Last Train QA] beat=4 fps=87.0 draws=93 tris=81302 canvas=1920x1080
+[Last Train Editor QA] PASS — turning restores the exit sign
+[Last Train QA] beat=4 fps=101.4 draws=71 tris=59850 canvas=1920x1080
+[Last Train QA] beat=4 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 4
+[Last Train Editor QA] PASS — memory after correct choice 4
+[Last Train QA] beat=5 Ride
+[Last Train QA] beat=5 fps=113.1 draws=88 tris=73750 canvas=1920x1080
+[Last Train QA] beat=5 fps=117.4 draws=80 tris=73164 canvas=1920x1080
+[Last Train Editor QA] PASS — available interaction: phone
+[Last Train QA] beat=5 Inspect
+[Last Train Editor QA] PASS — inspection holds position: phone
+[Last Train QA] beat=5 Ride
+[Last Train Editor QA] PASS — Beat 5 rests a face-down phone on bay 4
+[Last Train QA] beat=5 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 5
+[Last Train Editor QA] PASS — memory after correct choice 5
+[Last Train QA] beat=6 Ride
+[Last Train QA] beat=6 fps=101.9 draws=123 tris=114830 canvas=1920x1080
+[Last Train Editor QA] PASS — the final approach fractures the windows
+[Last Train Editor QA] PASS — watcher, coded clock and decay are visible together
+[Last Train Editor QA] PASS — available interaction: coat
+[Last Train QA] beat=6 Inspect
+[Last Train Editor QA] PASS — inspection holds position: coat
+[Last Train QA] beat=6 Ride
+[Last Train Editor QA] PASS — Beat 6 places the lit phone and folded coat
+[Last Train QA] beat=6 fps=113.1 draws=121 tris=114852 canvas=1920x1080
+[Last Train QA] beat=6 fps=113.9 draws=71 tris=59850 canvas=1920x1080
+[Last Train Editor QA] PASS — retreat restores the train before the ending
+[Last Train QA] beat=6 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 6
+[Last Train Editor QA] PASS — memory after correct choice 6
+[Last Train QA] beat=7 TerminalEnding
+[Last Train Editor QA] PASS — the rear door on Beat 6 begins the terminal ending
+[Last Train Editor QA] PASS — one wrong door and one final approach count exactly twice
+[Last Train Editor QA] PASS — unanswered message leads to depot
+[Last Train Editor QA] PASS — rail audio stops when the carriage halts
+[Last Train Editor QA] PASS — ending opens on the wide terminal framing
+[Last Train Editor QA] PASS — staff subtitle is restrained and exact
+[Last Train Editor QA] PASS — staff subtitle is legible
+[Last Train Editor QA] PASS — second shot pushes toward bay 4
+[Last Train Editor QA] PASS — phone notification sender is Ibu
+[Last Train Editor QA] PASS — phone notification body is verbatim
+[Last Train Editor QA] PASS — phone screen lights softly
+[Last Train Editor QA] PASS — all game sources silent during notification
+[Last Train Editor QA] PASS — sender and notification body are inside the plate
+[Last Train QA] beat=7 Finished
+[Last Train Editor QA] PASS — the ending clears its subtitles and phone card
+[Last Train QA] beat=0 Ride
+[Last Train Editor QA] PASS — replay resets the journey, props and audio
+[Last Train Editor QA] PASS — replay closes the depot and rear doors
+[Last Train Editor QA] PASS — fresh ending state
+[Last Train QA] beat=0 fps=101.2 draws=84 tris=73358 canvas=1920x1080
+[Last Train QA] beat=0 fps=73.8 draws=72 tris=72722 canvas=1920x1080
+[Last Train QA] beat=0 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 0
+[Last Train Editor QA] PASS — memory after correct choice 0
+[Last Train QA] beat=1 Ride
+[Last Train QA] beat=1 fps=98.3 draws=99 tris=81424 canvas=1920x1080
+[Last Train QA] beat=1 fps=105.0 draws=95 tris=81392 canvas=1920x1080
+[Last Train QA] beat=1 Transition
+[Last Train Editor QA] PASS — encounter without reward 1
+[Last Train QA] beat=1 Ride
+[Last Train QA] beat=1 fps=105.6 draws=99 tris=81440 canvas=1920x1080
+[Last Train QA] beat=1 fps=105.4 draws=95 tris=81364 canvas=1920x1080
+[Last Train QA] beat=1 Transition
+[Last Train Editor QA] PASS — encounter without reward 2
+[Last Train QA] beat=1 Ride
+[Last Train QA] beat=1 fps=102.9 draws=97 tris=81416 canvas=1920x1080
+[Last Train QA] beat=1 fps=105.0 draws=93 tris=81294 canvas=1920x1080
+[Last Train QA] beat=1 Transition
+[Last Train QA] beat=1 TerminalEnding
+[Last Train Editor QA] PASS — encounter without reward 3
+[Last Train Editor QA] PASS — third encounter removes Yuna
+[Last Train QA] beat=1 Finished
+[Last Train QA] beat=0 Ride
+[Last Train Editor QA] PASS — replay restores missing Yuna
+[Last Train Editor QA] PASS — full anomaly loop, wrong-retry, turn-back and terminal ending.

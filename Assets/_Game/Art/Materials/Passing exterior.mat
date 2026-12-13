@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Fracture: 0
     - _Travel: 0
     m_Colors:
     - _SkyTint: {r: 0.07999996, g: 0.10999996, b: 0.18999997, a: 1}

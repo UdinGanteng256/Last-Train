@@ -1,0 +1,30 @@
+{
+  "height_m": 1.9,
+  "body_polygons": 7538,
+  "body_quads": 5714,
+  "body_triangles": 13252,
+  "pupil_triangles": 728,
+  "total_triangles": 13980,
+  "left_eye_world": [
+    0.0467,
+    -0.0465,
+    1.7156
+  ],
+  "right_eye_world": [
+    -0.0443,
+    -0.0465,
+    1.7168
+  ],
+  "shape_keys": [
+    "Basis",
+    "Stare",
+    "Grin"
+  ],
+  "bones": [
+    "Root",
+    "Spine",
+    "Head",
+    "LeftEye",
+    "RightEye"
+  ]
+}

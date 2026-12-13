@@ -4,6 +4,7 @@ Shader "Last Train/Moving Windows"
     {
         _SkyTint ("Sky Tint", Color) = (0.08, 0.11, 0.19, 1)
         _Travel ("Travel", Float) = 0
+        _Fracture ("Memory fracture", Range(0,1)) = 0
     }
     SubShader
     {
@@ -19,6 +20,7 @@ Shader "Last Train/Moving Windows"
             CBUFFER_START(UnityPerMaterial)
                 half4 _SkyTint;
                 float _Travel;
+                float _Fracture;
             CBUFFER_END
 
             struct Varyings { float4 positionCS : SV_POSITION; float3 pos : TEXCOORD0; };
@@ -41,9 +43,15 @@ Shader "Last Train/Moving Windows"
                 float y = saturate((input.pos.y - 0.83) / 1.20);
                 float dawn = saturate((_SkyTint.r - _SkyTint.b) * 2.4);
                 float dark = saturate((_SkyTint.b - 0.02) * 3.1 + dawn);
-                float farX = input.pos.z * 0.68 + _Travel * 0.41;
-                float midX = input.pos.z * 0.95 + _Travel * 1.04;
-                float postX = input.pos.z * 0.26 + _Travel * 0.92;
+                // Sections of the same skyline lose alignment. The bands stay fixed in
+                // carriage space so there is no random flicker when the camera turns.
+                float slice = floor(y * 18.0);
+                float shift = Noise(slice + 4.0) - 0.5;
+                float seam = step(0.23, abs(shift)) * _Fracture;
+                float z = input.pos.z + shift * seam * 3.4;
+                float farX = z * 0.68 + _Travel * 0.41;
+                float midX = z * 0.95 + _Travel * 1.04;
+                float postX = z * 0.26 + _Travel * 0.92;
                 float skyline = 0.17 + 0.34 * Noise(floor(farX));
                 half3 sky = _SkyTint.rgb * lerp(1.25, 0.48, y);
                 sky += dawn * half3(0.34, 0.16, 0.063) * exp(-5.3 * abs(y - 0.5));
@@ -61,6 +69,7 @@ Shader "Last Train/Moving Windows"
                 sky = lerp(sky, landscape * 0.44, post * 0.94);
                 float lamp = exp(-110.0 * abs(frac(postX) - 0.28) - 48.0 * abs(y - 0.63));
                 sky += lamp * half3(1.0, 0.70, 0.36) * dark * (1.0 - dawn * 0.88);
+                sky += half3(0.026, 0.045, 0.063) * seam * (0.35 + abs(shift));
                 return half4(sky, 1);
             }
             ENDHLSL

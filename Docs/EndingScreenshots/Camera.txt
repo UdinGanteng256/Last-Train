@@ -1,0 +1,28 @@
+[Last Train QA] beat=0 Menu
+[Last Train QA] beat=0 Ride
+[Last Train QA] beat=0 fps=10.0 draws=76 tris=72820 canvas=1920x1080
+[Last Train QA] beat=0 Transition
+[Last Train Editor QA] PASS — visible passage at crossing 0
+[Last Train Editor QA] PASS — memory after correct choice 0
+[Last Train QA] beat=1 Ride
+[Last Train QA] beat=1 fps=10.0 draws=103 tris=82206 canvas=1920x1080
+[Last Train QA] beat=1 fps=10.0 draws=97 tris=81416 canvas=1920x1080
+[Last Train QA] beat=1 Transition
+[Last Train Editor QA] PASS — encounter without reward 1
+[Last Train QA] beat=1 Ride
+[Last Train QA] beat=1 fps=10.2 draws=105 tris=82256 canvas=1920x1080
+[Last Train QA] beat=1 fps=10.0 draws=95 tris=81392 canvas=1920x1080
+[Last Train QA] beat=1 Transition
+[Last Train Editor QA] PASS — encounter without reward 2
+[Last Train QA] beat=1 Ride
+[Last Train QA] beat=1 fps=57.4 draws=105 tris=82358 canvas=1920x1080
+[Last Train QA] beat=1 fps=131.4 draws=95 tris=81392 canvas=1920x1080
+[Last Train QA] beat=1 Transition
+[Last Train QA] beat=1 TerminalEnding
+[Last Train Editor QA] PASS — encounter without reward 3
+[Last Train Editor QA] PASS — third encounter removes Yuna
+[Last Train QA] beat=1 Finished
+[Last Train QA] beat=0 Ride
+[Last Train Editor QA] PASS — replay restores missing Yuna
+[Last Train QA] beat=0 Menu
+[Last Train Editor QA] PASS — missing ending camera regression

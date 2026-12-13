@@ -1,25 +1,31 @@
 # The Last Train
 
-A short third-person narrative game. Yuna wakes on an empty train at midnight. Each passage through the carriage brings back a memory of the trip home she kept putting off.
+After another night of overtime, Yuna boards the last train home. The next carriage looks familiar. How sure are you that everything is where it should be?
 
 ## Play in Unity
 
-Open this project with **Unity 6000.3.23f1**. Open `Assets/_Game/Scenes/The Last Train.unity` and press Play.
+Open the project with **Unity 6000.3.23f1**, open `Assets/_Game/Scenes/The Last Train.unity` and press Play.
 
 | Input | Action |
 |---|---|
-| WASD or arrow keys | Walk |
-| E | Inspect, continue a memory, or open the nearby door |
-| Esc | Pause, cancel an inspection or dismiss a memory after choosing a draft if prompted |
+| W / Up / left stick up | Walk toward the front |
+| S / Down / left stick down | Turn and walk toward the rear |
+| A / D or left stick sideways | Move across the aisle |
+| E / gamepad South | Examine a nearby object, use the door, or submit a selection |
+| R / gamepad West (Xbox X) | Reply to Ibu while examining the phone |
+| Esc / Start | Close an inspection, pause or resume |
 | Enter / mouse | Activate a menu button |
 
-Press E to turn the ticket over. Hold E to steady the photograph. Wake the phone and choose an unsent reply with the arrow keys and E or click it. Your draft returns at the final door. At the last door, press E again to reach out, then walk into the light. Replay and Main Menu are available after the ending. The sound toggle is available on the title and pause screens.
+Learn the first carriage. If the details make sense, take the front door. If something is wrong, turn back and leave through the rear. Direction stays fixed to the train even when the camera turns. You can turn again to check a clue. A wrong choice brings the masked passenger into the next carriage. The third encounter ends the journey. Sound and reduced motion are available from the title and pause screens.
 
-The Unity menu **The Last Train → Run Play Mode smoke test** runs a keyboard-driven pass through the scene and captures screenshots under `Docs/TactileScreenshots`.
+Check the seats for receipts, coffee cups, a coat and Yuna’s phone. Stop near an object and press **E** or **A** when its prompt appears. Inspecting the phone gives Yuna a chance to answer Ibu. The reply and encounters carry across cars until replay. Each correct exit reveals a different memory of Ibu. Press the same button to continue once the picture has settled, or let it play.
+
+**The Last Train → Run Play Mode smoke test** runs the keyboard route. **Run muted controller test** uses a virtual gamepad with reduced motion. Captures under `Docs/EndingScreenshots` contain spoilers.
 
 ## Project files
 
-- [Brief](Docs/DEVELOPMENT_BRIEF.md)
+- [Current design · spoilers](Docs/superpowers/specs/2026-12-13-anomaly-loop-design.md)
+- [Original brief](Docs/DEVELOPMENT_BRIEF.md)
 - [Asset manifest](Docs/ASSET_MANIFEST.md)
 - [Development worklog](Docs/AGENT_WORKLOG.md)
 - [QA report](Docs/QA_REPORT.md)

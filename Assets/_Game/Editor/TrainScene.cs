@@ -51,18 +51,15 @@ namespace LastTrainGame.Editor
         {
             game.trainAudio = Source(game.transform, "Rail ambience", true, 0.25f);
             game.cues = Source(game.transform, "Interaction cues", false, 0.80f);
-            game.music = Source(game.transform, "Sunrise motif", false, 0.50f);
+            game.music = Source(game.transform, "Office hum", false, 0.50f);
             game.voice = Source(game.transform, "Yuna dialogue", false, 0.92f);
             if (!finalArt) return;
             game.trainAudio.clip = Audio("Cinematic/RailNight.mp3", false) ?? Audio("Train.wav");
-            game.music.clip = Audio("Cinematic/LyraEnding.wav", false) ?? Audio("Sunrise.wav");
-            game.footstep = Audio("Footstep.wav");
+            game.footstep = Audio("Cinematic/HeelLeft.wav") ?? Audio("Footstep.wav");
+            game.otherHeel = Audio("Cinematic/HeelRight.wav") ?? game.footstep;
             game.door = Audio("Cinematic/FinalDoor.mp3") ?? Audio("Door.wav");
             game.confirm = Audio("Click.wav");
             game.chime = Audio("Cinematic/MemoryChime.mp3");
-            string[] lines = { "Awakening", "Familiarity", "Denial", "Acceptance" };
-            for (int i = 0; i < lines.Length; i++)
-                game.phases[i].dialogue = Audio($"Cinematic/Yuna{lines[i]}.mp3");
             TrainMix.Author(game);
         }
 

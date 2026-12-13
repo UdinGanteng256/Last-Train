@@ -14,7 +14,6 @@ namespace LastTrainGame.Editor
         private static readonly Color Muted = TrainCarriage.ColorOf("#b8bed5");
         private static readonly Color Lilac = TrainCarriage.ColorOf("#d0bee8");
         private static readonly Color Night = TrainCarriage.ColorOf("#151a2b");
-        private static readonly Color Cell = TrainCarriage.ColorOf("#333952");
 
         internal static void Author(LastTrain game)
         {
@@ -24,33 +23,29 @@ namespace LastTrainGame.Editor
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var events = new GameObject("UI input", typeof(EventSystem), typeof(InputSystemUIInputModule));
-            // The input module enables its package defaults when the scene starts.
+            new GameObject("UI input", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
             game.menu = Full(ui.transform, "Main menu");
             Curtain(game.menu.transform, 0.34f);
-            var sheet = Panel(game.menu.transform, "Last service", 72, 127, 487, 465, WithAlpha(Night, 0.95f));
+            var sheet = Panel(game.menu.transform, "Last service", 72, 118, 487, 486, WithAlpha(Night, 0.95f));
             Skin(sheet.gameObject, "card-plate");
             Label(sheet, "00:00     /     THE LAST SERVICE", 33, 22, 405, 29, 16, Lilac, TextAnchor.MiddleLeft, true);
             Skin(Panel(sheet, "Divider", 33, 53, 120, 12, Color.white).gameObject, "divider-rule", false);
             Label(sheet, "The Last Train", 30, 66, 425, 83, 57, Ink, TextAnchor.MiddleLeft, true);
-            Label(sheet, "Some things cannot wait.", 33, 157, 405, 43, 24, Muted, TextAnchor.UpperLeft);
+            Label(sheet, "Late service. Stay awake until your stop.", 33, 157, 415, 58, 22, Muted, TextAnchor.UpperLeft);
             game.playButton = Action(sheet, "Begin journey", 33, 224, 421, game.Begin, true);
-            var audio = Action(sheet, "Sound  /  On", 33, 282, 203, game.ToggleAudio);
-            game.menuAudioText = audio.GetComponentInChildren<Text>();
+            Text audio = Action(sheet, "Sound  /  On", 33, 282, 203, game.ToggleAudio).GetComponentInChildren<Text>();
+            game.menuAudioText = audio;
             game.menuMotionText = Action(sheet, "Motion  /  Full", 251, 282, 203, game.ToggleMotion).GetComponentInChildren<Text>();
             Action(sheet, "Credits", 33, 335, 421, game.OpenCredits);
-            Label(sheet, "WASD / arrows   Move     E   Interact     Esc   Pause", 33, 403, 429, 27, 17, Muted, TextAnchor.MiddleLeft);
+            Label(sheet, "WASD / Stick   Move     E / A   Use     Esc / Start   Pause",
+                33, 398, 429, 27, 15, Muted, TextAnchor.MiddleLeft);
+            game.menuTrackerLabel = Label(sheet, "Endings  0/3    ·    [01 Bad ?]   [02 Happy ?]   [03 Secret ?]",
+                33, 434, 429, 26, 14, Lilac, TextAnchor.MiddleLeft);
 
             game.hud = Full(ui.transform, "Ride HUD");
-            var chapter = Panel(game.hud.transform, "Chapter tab", 33, 29, 268, 52, WithAlpha(Night, 0.86f));
-            chapter.anchorMin = chapter.anchorMax = new Vector2(0, 1);
-            chapter.anchoredPosition = new Vector2(27, -23);
-            game.chapterText = Label(chapter, "", 20, 6, 206, 40, 17, Lilac, TextAnchor.MiddleLeft, true);
-            Skin(chapter.gameObject, "chapter-plate");
-
             var promptPlate = Panel(game.hud.transform, "Prompt plate", 340, 612, 600, 64, WithAlpha(Night, 0.84f));
-            var prompt = Label(promptPlate, "", 54, 0, 492, 64, 23, Ink, TextAnchor.MiddleCenter, true);
+            Text prompt = Label(promptPlate, "", 54, 0, 492, 64, 23, Ink, TextAnchor.MiddleCenter, true);
             var shadow = prompt.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.03f, 0.05f, 0.1f, 0.93f);
             shadow.effectDistance = new Vector2(2, -2);
@@ -65,97 +60,110 @@ namespace LastTrainGame.Editor
             promptColors.selectedColor = TrainCarriage.ColorOf("#f3e7cb");
             game.promptButton.colors = promptColors;
             UnityEventTools.AddPersistentListener(game.promptButton.onClick, game.ActivatePrompt);
-            var holdArea = promptPlate.gameObject.AddComponent<TrainHoldArea>();
-            holdArea.game = game;
             Skin(promptPlate.gameObject, "prompt-plate");
+            game.promptPlate.SetActive(false);
 
-            var hold = Panel(game.hud.transform, "Steady progress", 490, 600, 300, 5, WithAlpha(Cell, 0.92f));
-            var holdFillRect = Rect(hold, "Progress", 0, 0, 300, 5);
-            var holdFill = holdFillRect.gameObject.AddComponent<Image>();
-            holdFill.sprite = LoadPlate("button-plate");
-            holdFill.type = Image.Type.Filled;
-            holdFill.fillMethod = Image.FillMethod.Horizontal;
-            holdFill.fillOrigin = 0;
-            holdFill.fillAmount = 0;
-            holdFill.color = Lilac;
-            holdFill.raycastTarget = false;
-            game.holdBar = hold.gameObject;
-            game.holdFill = holdFill;
-            hold.gameObject.SetActive(false);
-
-            var hintPanel = Panel(game.hud.transform, "Walk hint", 480, 684, 320, 32, WithAlpha(Night, 0.82f));
-            Skin(hintPanel.gameObject, "prompt-plate");
-            Label(hintPanel, "WASD / arrows   Walk", 0, 0, 320, 32, 18, Ink, TextAnchor.MiddleCenter);
-            game.hint = hintPanel.gameObject.AddComponent<CanvasGroup>();
-            game.hint.alpha = 0;
-
-            game.memory = Full(ui.transform, "Memory overlay");
-            Curtain(game.memory.transform, 0.37f);
-            var memory = Panel(game.memory.transform, "Memory card", 620, 129, 574, 463, Night);
-            Skin(memory.gameObject, "memory-plate", false);
-            Skin(Panel(memory, "Divider", 37, 32, 96, 10, Color.white).gameObject, "divider-rule", false);
-            game.memoryLabel = Label(memory, "TICKET", 37, 48, 500, 35, 21, Lilac, TextAnchor.MiddleLeft, true);
-            game.memoryText = Label(memory, "", 37, 101, 478, 126, 30, Ink, TextAnchor.UpperLeft);
-            game.reactionText = Label(memory, "", 37, 299, 491, 60, 23, Muted, TextAnchor.LowerLeft);
-            game.reactionText.fontStyle = FontStyle.Italic;
-            var picture = Rect(memory, "Family photo", 347, 108, 185, 147);
-            game.memoryPhoto = picture.gameObject.AddComponent<RawImage>();
-            game.memoryPhoto.raycastTarget = false;
-            game.continueButton = Action(memory, "Continue    E", 37, 382, 500, game.CloseMemory, true);
-
-            game.draftPanel = Rect(memory, "Draft replies", 0, 0, 574, 463).gameObject;
-            game.draftPromptText = Label(game.draftPanel.transform, "The reply is still a draft.", 37, 291, 500, 32, 21,
-                Lilac, TextAnchor.MiddleLeft, true);
-            game.draftButtonA = Action(game.draftPanel.transform, "Draft A", 37, 330, 500, game.ChooseDraftA);
-            game.draftButtonB = Action(game.draftPanel.transform, "Draft B", 37, 381, 500, game.ChooseDraftB);
-            Link(game.draftButtonA, game.draftButtonB);
-            Link(game.draftButtonB, game.draftButtonA);
-            game.draftAckText = Label(game.draftPanel.transform, "", 37, 286, 500, 90, 20, Muted, TextAnchor.UpperLeft);
-            game.draftPanel.SetActive(false);
+            var whisper = Panel(game.hud.transform, "Whisper", 250, 536, 780, 56, WithAlpha(Night, 0.60f));
+            Skin(whisper.gameObject, "prompt-plate");
+            Text whisperLabel = Label(whisper, "", 24, 0, 732, 56, 21, Muted, TextAnchor.MiddleCenter);
+            whisperLabel.fontStyle = FontStyle.Italic;
+            game.whisperText = whisperLabel;
+            game.whisperGroup = whisper.gameObject.AddComponent<CanvasGroup>();
+            game.whisperGroup.alpha = 0;
+            game.whisperGroup.interactable = false;
+            game.whisperGroup.blocksRaycasts = false;
 
             game.pause = Full(ui.transform, "Pause overlay");
             Curtain(game.pause.transform, 0.55f);
-            var pausa = Panel(game.pause.transform, "Pause card", 408, 157, 464, 406, Night);
-            Skin(pausa.gameObject, "card-plate");
-            Label(pausa, "Paused", 38, 32, 385, 76, 49, Ink, TextAnchor.MiddleLeft, true);
-            game.resumeButton = Action(pausa, "Resume", 38, 128, 388, game.Resume, true);
-            game.pauseAudioText = Action(pausa, "Sound  /  On", 38, 183, 388, game.ToggleAudio).GetComponentInChildren<Text>();
-            game.pauseMotionText = Action(pausa, "Motion  /  Full", 38, 230, 388, game.ToggleMotion).GetComponentInChildren<Text>();
-            Action(pausa, "Restart journey", 38, 277, 388, game.Begin);
-            Action(pausa, "Main menu", 38, 324, 388, game.OpenMenu);
+            var paused = Panel(game.pause.transform, "Pause card", 408, 157, 464, 406, Night);
+            Skin(paused.gameObject, "card-plate");
+            Label(paused, "Paused", 38, 32, 385, 76, 49, Ink, TextAnchor.MiddleLeft, true);
+            game.resumeButton = Action(paused, "Resume", 38, 128, 388, game.Resume, true);
+            game.pauseAudioText = Action(paused, "Sound  /  On", 38, 183, 388, game.ToggleAudio).GetComponentInChildren<Text>();
+            game.pauseMotionText = Action(paused, "Motion  /  Full", 38, 230, 388, game.ToggleMotion).GetComponentInChildren<Text>();
+            Action(paused, "Restart journey", 38, 277, 388, game.Begin);
+            Action(paused, "Main menu", 38, 324, 388, game.OpenMenu);
 
             game.credits = Full(ui.transform, "Credits overlay");
             Curtain(game.credits.transform, 0.66f);
             var credits = Panel(game.credits.transform, "Credits card", 342, 150, 596, 420, Night);
             Skin(credits.gameObject, "card-plate");
             Label(credits, "Credits", 40, 31, 520, 65, 51, Ink, TextAnchor.MiddleLeft, true);
-            Label(credits, "Original character design  /  supplied reference\n\nGame and story  /  The Last Train project\nArt and audio  /  original project assets", 42, 131, 510, 153, 22, Muted, TextAnchor.UpperLeft);
+            Label(credits, "Original character design  /  supplied reference\n\nGame and story  /  The Last Train project\nArt and audio  /  original project assets",
+                42, 131, 510, 153, 22, Muted, TextAnchor.UpperLeft);
             game.backButton = Action(credits, "Back", 40, 332, 516, game.CloseCredits, true);
-
-            game.decision = Full(ui.transform, "Reach out");
-            var reach = Panel(game.decision.transform, "Phone action", 432, 552, 416, 116, WithAlpha(Night, 0.94f));
-            Skin(reach.gameObject, "prompt-plate");
-            game.draftEcho = Label(reach, "", 20, 10, 376, 38, 20, Ink, TextAnchor.MiddleCenter);
-            game.reachButton = Action(reach, "Reach out     E", 32, 52, 352, game.ReachOut, true);
 
             game.ending = Full(ui.transform, "Ending subtitle");
             var subtitle = Panel(game.ending.transform, "Subtitle scrim", 272, 575, 736, 76, WithAlpha(Night, 0.83f));
             Skin(subtitle.gameObject, "prompt-plate");
-            game.endingText = Label(subtitle, "", 16, 0, 704, 76, 29, Ink, TextAnchor.MiddleCenter);
+            game.endingText = Label(subtitle, "", 16, 0, 704, 76, 27, Ink, TextAnchor.MiddleCenter);
             var subtitleShadow = game.endingText.gameObject.AddComponent<Shadow>();
             subtitleShadow.effectColor = Night;
             subtitleShadow.effectDistance = new Vector2(2, -2);
+            game.endingGroup = subtitle.gameObject.AddComponent<CanvasGroup>();
+            game.endingGroup.alpha = 0;
 
-            game.finished = Full(ui.transform, "Ending and replay");
+            game.finished = Full(ui.transform, "Finished");
             Curtain(game.finished.transform, 0.95f);
-            var epilogue = Panel(game.finished.transform, "End card", 281, 142, 718, 420, Night);
-            Skin(epilogue.gameObject, "card-plate");
-            Label(epilogue, "The Last Train", 46, 49, 626, 104, 72, Ink, TextAnchor.MiddleCenter, true);
-            Label(epilogue, "A journey home", 46, 159, 626, 38, 23, Lilac, TextAnchor.MiddleCenter);
-            Label(epilogue, "Character design from the supplied reference\nOriginal carriage, illustration and music", 46, 218, 626, 60, 19, Muted, TextAnchor.MiddleCenter);
-            game.replayButton = Action(epilogue, "Replay", 62, 329, 186, game.Begin, true);
-            Action(epilogue, "Main menu", 266, 329, 186, game.OpenMenu);
-            Action(epilogue, "Credits", 470, 329, 186, game.OpenCredits);
+            var endCard = Panel(game.finished.transform, "End card", 241, 134, 798, 452, Night);
+            Skin(endCard.gameObject, "card-plate");
+            game.endingTierLabel = Label(endCard, "", 40, 32, 718, 34, 19, Lilac, TextAnchor.MiddleCenter, true);
+            Label(endCard, "The Last Train", 46, 68, 706, 92, 66, Ink, TextAnchor.MiddleCenter, true);
+            game.resultLabel = Label(endCard, "", 44, 166, 710, 96, 22, Ink, TextAnchor.MiddleCenter);
+            game.endingTrackerLabel = Label(endCard, "", 40, 272, 718, 32, 16, Lilac, TextAnchor.MiddleCenter, true);
+            game.replayButton = Action(endCard, "Replay", 86, 342, 194, game.Begin, true);
+            Action(endCard, "Main menu", 302, 342, 194, game.OpenMenu);
+            Action(endCard, "Credits", 518, 342, 194, game.OpenCredits);
+
+            var notice = Panel(game.ending.transform, "Phone notification", 322, 486, 636, 128, WithAlpha(Night, 0.90f));
+            Skin(notice.gameObject, "prompt-plate");
+            game.phoneBody = Label(notice, "Yuna, kamu di mana? Kamu nggak pulang hari ini?", 28, 44, 580, 66, 25,
+                Ink, TextAnchor.UpperLeft);
+            game.phoneSender = Label(notice, "Ibu", 28, 14, 580, 26, 18, Lilac, TextAnchor.MiddleLeft, true);
+            game.phoneNotice = notice.gameObject.AddComponent<CanvasGroup>();
+            game.phoneNotice.alpha = 0;
+            game.phoneNotice.interactable = false;
+            game.phoneNotice.blocksRaycasts = false;
+
+            game.inspection = Full(ui.transform, "Examine");
+            var note = Panel(game.inspection.transform,"Keepsake",748,150,468,408,Night);
+            Skin(note.gameObject,"card-plate");
+            game.detailLabel=Label(note,"Object",36,34,398,40,20,Lilac,TextAnchor.MiddleLeft,true);
+            game.detailLine=Label(note,"Note",36,92,396,152,23,Ink,TextAnchor.UpperLeft);
+            game.closeDetail=Action(note,"Back",36,254,396,game.CloseInspection,true);
+            game.replyButton=Action(note,"Reply",36,309,396,game.SendReply);
+            game.inspection.SetActive(false);
+
+            var album=Full(ui.transform,"Letters from home");
+            Curtain(album.transform,1);
+            game.memoryFrame=album.AddComponent<CanvasGroup>();
+            var photo=Rect(album.transform,"Memory",140,30,1000,562.5f);
+            game.memoryImage=photo.gameObject.AddComponent<RawImage>();
+            game.memoryImage.color=new Color(1f,.975f,.913f,1f);
+            game.memoryLine=Label(album.transform,"Home",55,602,1170,84,28,Ink,TextAnchor.MiddleCenter);
+            game.memoryLine.fontStyle=FontStyle.Italic;
+            game.memories=new Texture2D[7];
+            for (int i=0;i<=game.memories.Length;i++)
+            {
+                string path=i==7 ? "Assets/_Game/Art/Homecoming/Reunion.png" : $"Assets/_Game/Art/Homecoming/Memory{i+1:00}.png";
+                if (AssetImporter.GetAtPath(path) is TextureImporter tex && (tex.mipmapEnabled || tex.npotScale != TextureImporterNPOTScale.None))
+                {
+                    tex.npotScale=TextureImporterNPOTScale.None;
+                    tex.mipmapEnabled=false;
+                    tex.wrapMode=TextureWrapMode.Clamp;
+                    tex.SaveAndReimport();
+                }
+                if(i==7)
+                {
+                    game.reunion=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                    if(!game.reunion) throw new System.IO.FileNotFoundException(path);
+                    break;
+                }
+                game.memories[i]=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (!game.memories[i]) throw new System.IO.FileNotFoundException(path);
+            }
+            game.homeTheme=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Game/Audio/Cinematic/LyraEnding.wav");
+            album.SetActive(false);
 
             var veil = Full(ui.transform, "Blackout");
             Curtain(veil.transform, 1);
@@ -163,22 +171,13 @@ namespace LastTrainGame.Editor
             game.fade.alpha = 0;
             game.fade.interactable = false;
             game.fade.blocksRaycasts = false;
-            game.epilogue = Full(ui.transform, "Epilogue");
-            Curtain(game.epilogue.transform, 1);
-            Text finalLine = Label(game.epilogue.transform, "Not everything can wait until tomorrow.", 230, 288, 820, 57, 31, Ink, TextAnchor.MiddleCenter);
-            game.epilogueLine = finalLine.gameObject.AddComponent<CanvasGroup>();
-            game.epilogueLine.alpha = 0;
-            Text finalTitle = Label(game.epilogue.transform, "T H E   L A S T   T R A I N", 230, 366, 820, 48, 24, Lilac, TextAnchor.MiddleCenter);
-            game.epilogueTitle = finalTitle.gameObject.AddComponent<CanvasGroup>();
-            game.epilogueTitle.alpha = 0;
-            game.epilogue.SetActive(false);
-            game.decision.SetActive(false);
+
             game.hud.SetActive(false);
-            game.memory.SetActive(false);
             game.pause.SetActive(false);
             game.credits.SetActive(false);
             game.ending.SetActive(false);
             game.finished.SetActive(false);
+            notice.gameObject.SetActive(false);
         }
 
         private static GameObject Full(Transform parent, string name)
@@ -290,15 +289,6 @@ namespace LastTrainGame.Editor
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        }
-
-        private static void Link(Button from, Button to)
-        {
-            var nav = from.navigation;
-            nav.mode = Navigation.Mode.Explicit;
-            nav.selectOnUp = to;
-            nav.selectOnDown = to;
-            from.navigation = nav;
         }
     }
 }

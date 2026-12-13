@@ -8,10 +8,11 @@ using Object = UnityEngine.Object;
 
 namespace LastTrainGame.Editor
 {
-    internal sealed class TrainCarriage
+    internal sealed partial class TrainCarriage
     {
         private const string Art = "Assets/_Game/Art/";
         private readonly Dictionary<string, Material> materials = new();
+        private readonly List<Renderer> lamps = new();
         private readonly bool finalArt;
         private Transform root, procedural;
 
@@ -31,7 +32,6 @@ namespace LastTrainGame.Editor
             Material silver = Mat("Brushed steel", "#8493a8");
             Material lantern = Mat("Fluorescent diffusers", "#d8d9ee", true);
             Material cloth = Mat("Lettering plate", "#202537");
-            Material alert = Mat("Memory marker", "#e8c4a0", true);
 
             Box(procedural, "Floor", new Vector3(0, -0.115f, 0), new Vector3(2.9f, 0.23f, 14), floor, true);
             Box(procedural, "Ceiling", new Vector3(0, 2.61f, 0), new Vector3(2.9f, 0.12f, 14), metal);
@@ -65,7 +65,8 @@ namespace LastTrainGame.Editor
                         Cylinder(procedural, "Mounting collar", new Vector3(x * 0.92f, 2.48f, z + 1.17f), 0.061f, 0.12f, metal);
                     }
                     Box(procedural, "Lamp housing", new Vector3(x * 0.58f, 2.52f, z), new Vector3(0.24f, 0.07f, 2.21f), rubber);
-                    Box(procedural, "Lamp diffuser", new Vector3(x * 0.58f, 2.478f, z), new Vector3(0.16f, 0.025f, 2.03f), lantern);
+                    GameObject diffuser = Box(procedural, "Lamp diffuser", new Vector3(x * 0.58f, 2.478f, z), new Vector3(0.16f, 0.025f, 2.03f), lantern);
+                    if (side > 0 && bay >= 1 && bay <= 3) lamps.Add(diffuser.GetComponent<Renderer>());
                 }
             }
 
@@ -79,7 +80,7 @@ namespace LastTrainGame.Editor
                     Box(root, "Entrance collision", new Vector3(0, 1.12f, z), new Vector3(2.9f, 2.3f, 0.17f), null, true);
                 else
                 {
-                    game.finalBarrier = Box(root, "Exit collision", new Vector3(0, 1.12f, z), new Vector3(1.05f, 2.3f, 0.17f), null, true).GetComponent<Collider>();
+                    Box(root, "Exit collision", new Vector3(0, 1.12f, z), new Vector3(1.05f, 2.3f, 0.17f), null, true);
                     for (int side = -1; side <= 1; side += 2)
                         Box(root, "Exit jamb collision", new Vector3(side * 1.008f, 1.12f, z), new Vector3(0.96f, 2.3f, 0.26f), null, true);
                 }
@@ -87,46 +88,50 @@ namespace LastTrainGame.Editor
                 Transform a = DoorLeaf(-1, z, dark, silver, trim);
                 Transform b = DoorLeaf(1, z, dark, silver, trim);
                 if (end == 1) { game.doorLeft = a; game.doorRight = b; }
+                else { game.rearDoorLeft = a; game.rearDoorRight = b; }
             }
 
             Box(root, "Clock casing", new Vector3(0, 2.31f, 6.74f), new Vector3(0.49f, 0.22f, 0.04f), cloth);
             game.clockText = WorldSign("00:00", new Vector3(0, 2.31f, 6.713f), 0.16f, "#eed2b8");
-            Box(root, "Door label", new Vector3(0, 1.89f, 6.82f), new Vector3(0.31f, 0.085f, 0.014f), dark);
-            WorldSign("EXIT", new Vector3(0, 1.89f, 6.811f), 0.062f, "#cfd9ee");
+            Box(root, "Door label", new Vector3(0, 1.89f, 6.82f), new Vector3(0.51f, 0.10f, 0.014f), dark);
+            game.frontSignText = WorldSign("EXIT", new Vector3(0, 1.89f, 6.811f), 0.062f, "#cfd9ee");
 
             game.exit = Child(root, "Exit interaction", new Vector3(0, 0.8f, 6.7f));
-            game.beacon = Box(root, "Interaction marker", Vector3.zero, Vector3.one, alert).transform;
-            game.beacon.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            game.rearExit = Child(root, "Rear exit interaction", new Vector3(0, 0.8f, -6.70f));
 
             var skyMaterial = MaterialAsset(new Material(Shader.Find("Last Train/Moving Windows")), "Passing exterior");
             var sky = new GameObject("Passing exterior · shared contrast").transform;
-            game.outside = Box(sky, "West skyline", new Vector3(-1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 30), skyMaterial).GetComponent<Renderer>();
-            Renderer east = Box(sky, "East skyline", new Vector3(1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 30), skyMaterial).GetComponent<Renderer>();
+            game.outside = Box(sky, "West skyline", new Vector3(-1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 46), skyMaterial).GetComponent<Renderer>();
+            Renderer east = Box(sky, "East skyline", new Vector3(1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 46), skyMaterial).GetComponent<Renderer>();
             game.outside = CombineSky(sky, game.outside, east, skyMaterial);
             Box(root, "Vestibule walkway", new Vector3(0, -0.115f, 7.44f), new Vector3(1.40f, 0.23f, 0.98f), floor, true);
-            Box(root, "Sunrise beyond vestibule", new Vector3(0, 1.28f, 7.90f), new Vector3(1.7f, 2.6f, 0.09f), MaterialAsset(new Material(Shader.Find("Last Train/Dawn")), "Dawn over water"));
-            game.sunriseLight = Child(root, "Returning daylight", new Vector3(0.04f, 1.68f, 7.30f)).gameObject.AddComponent<Light>();
-            game.sunriseLight.type = LightType.Point;
-            game.sunriseLight.color = ColorOf("#ffd1a0");
-            game.sunriseLight.range = 4.2f;
-            game.sunriseLight.intensity = 0;
-            game.sunriseLight.shadows = LightShadows.None;
+            Box(root, "Terminal vestibule", new Vector3(0, 1.28f, 7.96f), new Vector3(2.12f, 2.64f, 0.09f), Mat("Depot dark", "#40495b", true));
 
-            if (finalArt) ImportCarriage();
-            AuthorPlayer(game);
-            game.handPhone = Box(game.character, "Yuna’s phone", new Vector3(0.16f, 1.04f, 0.27f), new Vector3(0.071f, 0.143f, 0.019f), dark);
-            game.handPhone.transform.localRotation = Quaternion.Euler(-28, 0, -14);
-            Box(game.handPhone.transform, "Phone display", new Vector3(0, 0, -0.51f), new Vector3(0.80f, 0.84f, 0.04f), Mat("Final phone screen", "#d2d9e7", true));
-            if (game.heroAnimator)
+            game.endingLight = Child(root, "Depot torch", new Vector3(0.38f, 2.14f, 6.38f)).gameObject.AddComponent<Light>();
+            game.endingLight.type = LightType.Spot;
+            game.endingLight.color = ColorOf("#dfe7f5");
+            game.endingLight.range = 10f;
+            game.endingLight.spotAngle = 64f;
+            game.endingLight.intensity = 0;
+            game.endingLight.shadows = LightShadows.None;
+            game.endingLight.transform.rotation = Quaternion.LookRotation(
+                (new Vector3(0.97f, 0.52f, 4.86f) - game.endingLight.transform.position).normalized);
+
+            if (finalArt)
             {
-                Transform grip = game.heroAnimator.GetComponentsInChildren<Transform>(true)
-                    .First(bone => bone.name == "PhoneGrip");
-                game.handPhone.transform.SetParent(grip, true);
-                game.handPhone.transform.localPosition = Vector3.zero;
-                game.handPhone.AddComponent<PhonePose>().owner = game.character;
+                ImportCarriage();
+                // The imported lamp strip is one combined mesh. Tint only these three lenses.
+                lamps.Clear();
+                var lens = Mat("Variable lamp", "#f2e0dc", true);
+                for (int i = 1; i <= 3; i++)
+                    lamps.Add(Box(root, "Office light " + i, new Vector3(.44f, 2.509f, -4.5f + 1.8f * i),
+                        new Vector3(.12f, .004f, 1.25f), lens).GetComponent<Renderer>());
             }
-            game.handPhone.SetActive(false);
-            AuthorPhases(game, wall, dark, alert);
+            game.dimmedLamps = lamps.ToArray();
+            AuthorPlayer(game);
+            AuthorStory(game);
+            AuthorHaunting(game);
+            if (game.beats == null || game.beats.Length != 7) game.beats = LastTrain.CreateBeats();
             AuthorLighting(game);
         }
 
@@ -183,6 +188,7 @@ namespace LastTrainGame.Editor
                     slots[i] = Mat("Carriage " + name, color, name == "LampDiffuser");
                 }
                 renderer.sharedMaterials = slots;
+
             }
         }
 
@@ -317,54 +323,97 @@ namespace LastTrainGame.Editor
             camera.AddComponent<AudioListener>();
         }
 
-        private void AuthorPhases(LastTrain game, Material wall, Material dark, Material alert)
+        private void AuthorStory(LastTrain game)
         {
-            var ticket = Box(root, "Ticket · fading ink", new Vector3(finalArt ? 0.86f : 0.715f, finalArt ? 0.485f : 0.564f, -2.61f), new Vector3(0.233f, 0.030f, 0.136f), Mat("Ticket paper", "#e0cab4"));
-            Box(ticket.transform, "Ticket print", new Vector3(0, 0.52f, 0.03f), new Vector3(0.73f, 0.06f, 0.10f), dark);
-            Box(ticket.transform, "Ticket fare mark", new Vector3(0.22f, 0.52f, -0.23f), new Vector3(0.19f, 0.06f, 0.10f), alert);
+            Material paper = Mat("Ticket paper", "#e0cab4");
+            Material ink = Mat("Receipt ink", "#4b4a58");
+            Material cup = Mat("Paper cup", "#ded7c9");
+            Material cupRim = Mat("Cup rim", "#c4bbaa");
+            Material phoneShell = Mat("Phone shell", "#1b1f2b");
+            Material coat = Mat("Folded coat", "#5a5f7d");
+            Material bag = Mat("Canvas bag", "#4d4a52");
+            Material silhouette = Mat("Staff silhouette", "#10131b", true);
 
-            var photo = Box(root, "Instant photograph", new Vector3(finalArt ? -0.86f : -0.76f, finalArt ? 0.485f : 0.562f, finalArt ? 0.61f : 0.03f), new Vector3(0.228f, 0.028f, 0.218f), Mat("Photo paper", "#efe4d6"));
-            Texture photoTexture = finalArt
-                ? AssetDatabase.LoadAssetAtPath<Texture>(Art + "Memory/PlatformPhoto.png")
-                    ?? AssetDatabase.LoadAssetAtPath<Texture>(Art + "Memory/Photo.png")
-                : null;
-            if (photoTexture)
+            game.receipt = Box(root, "Receipt · folded", new Vector3(1.02f, 0.476f, -2.61f), new Vector3(0.233f, 0.009f, 0.136f), paper);
+            Box(game.receipt.transform, "Receipt print", new Vector3(0, 0.54f, 0.34f), new Vector3(0.72f, 0.05f, 0.04f), ink);
+
+            game.receiptDuplicate = Box(root, "Receipt · duplicate", new Vector3(1.02f, 0.476f, -2.36f), new Vector3(0.233f, 0.009f, 0.136f), paper);
+            Box(game.receiptDuplicate.transform, "Duplicate print", new Vector3(0, 0.54f, 0.34f), new Vector3(0.72f, 0.05f, 0.04f), ink);
+            foreach(var slip in new[]{ game.receipt, game.receiptDuplicate })
             {
-                var image = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { mainTexture = photoTexture };
-                var card = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                card.name = "Photograph print";
-                card.transform.SetParent(root, false);
-                card.transform.position = photo.transform.position + Vector3.up * 0.016f + Vector3.forward * 0.012f;
-                card.transform.rotation = Quaternion.Euler(90, 0, 0);
-                card.transform.localScale = new Vector3(0.193f, 0.172f, 1);
-                card.GetComponent<Renderer>().sharedMaterial = MaterialAsset(image, "Family photograph");
-                Object.DestroyImmediate(card.GetComponent<Collider>());
-                card.transform.SetParent(photo.transform, true);
-                game.memoryPhoto.texture = photoTexture;
+                for(int i=0; i<6; i++)
+                    Box(slip.transform, "Ink line", new Vector3(-.15f+i*.052f,.54f,-.10f), new Vector3(.012f,.045f,i%3==0?.37f:.55f), ink);
+                for(int i=0; i<9; i++)
+                    Box(slip.transform, "Barcode", new Vector3(.26f+i*.012f,.54f,.01f), new Vector3(.005f,.045f,.54f), ink);
             }
-            else Box(photo.transform, "Photo print", new Vector3(0, 0.52f, 0.05f), new Vector3(0.86f, 0.04f, 0.76f), wall);
+            game.receiptDuplicate.SetActive(false);
 
-            var phone = Box(root, "Phone · saved message", new Vector3(finalArt ? 0.86f : 0.76f, finalArt ? 0.493f : 0.565f, finalArt ? 4.8f : 5.19f), new Vector3(0.106f, 0.042f, 0.207f), dark);
-            if (finalArt)
+            var cups = Child(root, "Overtime cups", new Vector3(-1.02f, 0.545f, .9f));
+            for (int i = 0; i < 4; i++)
             {
-                Mesh shell = AssetDatabase.LoadAllAssetsAtPath(Art + "Memory/PhoneShell.obj").OfType<Mesh>().FirstOrDefault();
-                if (shell) phone.GetComponent<MeshFilter>().sharedMesh = shell;
+                GameObject body = Cylinder(cups, "Paper cup " + i, new Vector3(0, 0, -0.48f + i * 0.32f), 0.040f, 0.150f, cup);
+                Cylinder(body.transform, "Cup rim", new Vector3(0, 1f, 0), .54f, .09f, cupRim);
+                Cylinder(body.transform, "Coffee", new Vector3(0, 1.05f, 0), .455f, .04f, ink);
+                Cylinder(body.transform, "Kraft sleeve", new Vector3(0, -.08f, 0), .515f, .84f, paper);
             }
-            Box(phone.transform, "Phone screen", new Vector3(0, 0.52f, 0), new Vector3(0.83f, 0.05f, 0.88f), Mat("Phone notification", "#a6acd4", true));
+            game.cupRow = cups.gameObject;
+            game.cupRow.SetActive(false);
 
-            game.phases = new[]
+            var phone = Box(root, "Phone · Yuna's own", new Vector3(1.02f, 0.492f, 4.80f), new Vector3(0.106f, 0.027f, 0.207f), phoneShell);
+            GameObject screen = Box(phone.transform, "Phone screen", new Vector3(0, 0.56f, 0), new Vector3(0.85f, 0.22f, 0.86f),
+                Mat("Final phone screen", "#c9d6f2", true));
+            Box(phone.transform,"Camera island",new Vector3(.19f,-.54f,.29f),new Vector3(.44f,.13f,.29f),ink);
+            for(int i=0;i<2;i++)
+                Cylinder(phone.transform,"Lens",new Vector3(.19f,-.62f,.23f+.12f*i),.088f,.09f,phoneShell);
+            game.seatPhone = phone;
+            game.seatPhoneScreen = screen.GetComponent<Renderer>();
+            game.seatPhoneScreen.enabled = false;
+            phone.SetActive(false);
+
+            game.phoneGlow = Child(root, "Phone glow", new Vector3(1.02f, 0.62f, 4.82f)).gameObject.AddComponent<Light>();
+            game.phoneGlow.type = LightType.Point;
+            game.phoneGlow.color = ColorOf("#cfe0ff");
+            game.phoneGlow.range = 1.7f;
+            game.phoneGlow.intensity = 0;
+            game.phoneGlow.shadows = LightShadows.None;
+
+            var folded = Box(root, "Folded coat", new Vector3(1.03f, 0.52f, 4.04f), new Vector3(0.40f, 0.10f, 0.30f), coat);
+            Box(folded.transform, "Coat fold", new Vector3(0, 0.55f, 0.24f), new Vector3(0.92f, 0.22f, 0.20f), coat);
+            Box(folded.transform, "Bag", new Vector3(0.05f, 0.72f, -0.86f), new Vector3(0.78f, 1.05f, 0.58f), bag);
+            Box(folded.transform, "Collar", new Vector3(.28f,.56f,0), new Vector3(.30f,.17f,.46f), ink);
+            for (int i=0;i<3;i++)
+                Cylinder(folded.transform, "Coat button", new Vector3(-.32f+i*.16f,.56f,-.07f),.025f,.064f,cupRim);
+            Material brassKey = Mat("House key brass", "#d8b468");
+            Box(folded.transform, "House key blade", new Vector3(.08f, .64f, .18f), new Vector3(.18f, .05f, .04f), brassKey);
+            Cylinder(folded.transform, "House key bow", new Vector3(-.04f, .64f, .18f), .045f, .05f, brassKey);
+            game.coatProp = folded;
+            game.coatProp.SetActive(false);
+
+            var staff = Child(root, "Staff silhouette", new Vector3(0.08f, 0.014f, 7.24f));
+            // A station attendant in profile, backlit by the depot.
+            void Limb(string name, Vector3 a, Vector3 b, float width)
             {
-                Phase("Awakening", "ticket", ticket, "Last spring. On the back, in Mom’s handwriting: Keep this side dry.", "I meant to come home.", "#a8b9ea", "#304a7c", 0.30f),
-                Phase("Familiarity", "photograph", photo, "A crease runs through the photograph. I’m squinting. Mom’s still holding the bento bag.", "You always got there first.", "#ebc6b0", "#72506a", 0.20f),
-                Phase("Denial", "phone", phone, "Take your time. When you get home, send me ‘I’m home.’ That’s enough.", "I thought I had more time.", "#727caa", "#080e20", 0.11f),
-                Phase("Acceptance", "", null, "", "When I get home, I’ll call someone I miss.", "#ffe0b9", "#dca478", 0.035f)
-            };
+                var part = Sphere(staff, name, (a + b) * .5f, new Vector3(width, (b - a).magnitude + width * .58f, width), silhouette);
+                part.transform.localRotation = Quaternion.FromToRotation(Vector3.up, b - a);
+            }
+            Sphere(staff, "Uniform jacket", new Vector3(.025f, 1.18f, -.02f), new Vector3(.44f, .73f, .31f), silhouette);
+            Sphere(staff, "Uniform hem", new Vector3(0, .96f, 0), new Vector3(.40f, .32f, .30f), silhouette);
+            Limb("Collar", new Vector3(.04f, 1.39f, 0), new Vector3(.08f, 1.6f, -.06f), .14f);
+            Sphere(staff, "Staff head", new Vector3(.09f, 1.62f, -.08f), new Vector3(.21f, .265f, .23f), silhouette);
+            Cylinder(staff, "Cap", new Vector3(.09f, 1.72f, -.08f), .133f, .082f, silhouette);
+            Sphere(staff, "Visor", new Vector3(.15f, 1.682f, -.159f), new Vector3(.234f, .035f, .188f), silhouette);
+            foreach (int side in new[] { -1, 1 })
+            {
+                var foot = new Vector3(side * .125f, .094f, -side * .105f);
+                Limb("Trouser leg", new Vector3(side * .088f, .94f, 0), foot, .166f);
+                Sphere(staff, "Shoe", foot + new Vector3(.018f, -.033f, -.048f), new Vector3(.15f,.12f,.26f), silhouette);
+                Vector3 elbow = new Vector3(side * .23f, 1.14f, -.055f);
+                Limb("Sleeve", new Vector3(.038f + side * .14f, 1.39f, 0), elbow, .15f);
+                Limb("Forearm", elbow, side > 0 ? new Vector3(.12f,1.49f,-.22f) : new Vector3(-.20f,.84f,-.125f), .115f);
+            }
+            game.staffSilhouette = staff.gameObject;
+            game.staffSilhouette.SetActive(false);
         }
-
-        private static LastTrain.Phase Phase(string title, string item, GameObject prop, string memory,
-            string reaction, string wash, string sky, float volume)
-            => new() { title = title, item = item, prop = prop, memory = memory, reaction = reaction,
-                wash = ColorOf(wash), outside = ColorOf(sky), trainVolume = volume };
 
         private UnityEngine.UI.Text WorldSign(string message, Vector3 pos, float height, string color)
         {
@@ -381,10 +430,10 @@ namespace LastTrainGame.Editor
 
         internal static Transform Child(Transform parent, string name, Vector3 position)
         {
-            var transform = new GameObject(name).transform;
-            transform.SetParent(parent, false);
-            transform.localPosition = position;
-            return transform;
+            var child = new GameObject(name).transform;
+            child.SetParent(parent, false);
+            child.localPosition = position;
+            return child;
         }
 
         private static GameObject Box(Transform parent, string name, Vector3 position, Vector3 size,
@@ -415,8 +464,8 @@ namespace LastTrainGame.Editor
 
         private Material Mat(string name, string hex, bool unlit = false)
         {
-            if (materials.TryGetValue(name, out var material)) return material;
-            material = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit"))
+            if (materials.TryGetValue(name, out var existing)) return existing;
+            var material = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit"))
                 { color = ColorOf(hex) };
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.19f);
             materials[name] = MaterialAsset(material, name);

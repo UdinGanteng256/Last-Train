@@ -71,3 +71,49 @@
 - Replaced a height test based on the whole animation envelope with a posed mesh measurement of 1.730 m. Reviewing the first complete route revealed dawn through the third carriage door. The transition now moves doors only before the chapter swap. Added a closed-door assertion for all three arrivals.
 - Generated the four-view 4096 × 1728 render and a seven-piece rest-pose edit study in Blender. The split preserves the original 7,338 polygons. Runtime rendering keeps one skinned mesh.
 - Final Editor regression passed 70 assertions plus completion. Saved the filtered log and 15 Game View captures under Docs/TactileScreenshots. The selected draft returns at Reach out, the clock advances to 00:01, and the route returns to the menu after replay. Background Editor samples were 9.7–10.0 FPS. Human pacing, listening, physical pointer input and foreground profiling remain open. No WebGL export.
+
+## M7 · The journey home
+
+- Playtest feedback changed the central question from finding the next keepsake to deciding whether the carriage matches Yuna’s memory. Preserve the earlier sunrise version at `900dc46`.
+- Unity MCP preflight confirmed the saved scene was clean and stopped. The doors are at Z ±6.92 m. The old director references only the forward pair. The seat cushion in the imported carriage tops out at Y 0.47 m. Existing user material changes were recorded separately before integration.
+- Acceptance checks for this pass include learning an ordinary carriage, seeing a contradiction, turning back to calm it, verifying the contradiction returns on approach, making a wrong choice, recovering at the opposite door, seeing the final notification and replaying without residual effects. Keep a muted, reduced-motion path legible. Separate script-driven evidence from human play.
+
+## M7 · Anomaly loop implementation
+
+- Replaced the four-phase sunrise route in `LastTrain.cs` with seven serialized beats, front/rear door validation, same-beat retries at `z = -5.25` with `confusionLevel` capped at 2, facing-back settling (`0.55` dot, `0.45 s` hold) that calms distortion without clearing the anomaly, confusion whispers and the terminal three-shot ending. The ending freezes the imported Generic rig into a slumped seated pose, places the phone beside the right hand, keeps the staff line restrained and shows the verbatim Ibu notification in silence.
+- Regenerated `TrainUI.cs` around the contextual door prompt, fading bottom whisper, pause/menu/credits/finished cards, ending subtitle scrim and phone overlay; menu copy now uses `Late service. Stay awake until your stop.` and the requested controls footer. `TrainCarriage.cs` wires rear leaves, rear exit, front sign/clock text, anomaly props, right-side lamp group and the cool depot torch.
+- Replaced the old `Exercise` in `TrainPlaytest.cs` with virtual-keyboard coverage of baseline, both anomaly resolutions, turn-back settle, wrong-choice recovery and confusion whisper, the full ending and replay. Captures now target `Docs/AnomalyScreenshots` so earlier evidence folders stay intact.
+- Bounded compile of all runtime and editor scripts through Unity's bundled Roslyn (netstandard 2.1 reference plus `UnityEngine`, `UnityEditor`, Input System and URP assemblies) reports zero errors and zero warnings. This was a code-only check before regenerating the saved scene through The Last Train → Integrate release assets.
+
+### Integration and review
+
+- Rebuilt the Unity scene and inspected the Game View. The first run showed the front door opening again after a transition. Restricting door movement to the outgoing carriage and closing both pairs on replay fixed separate transition and replay defects.
+- The original lamp references pointed to disabled graybox geometry. Three thin lenses now sit under the right-side diffusers in the imported mesh. Facing the rear restores ordinary props, signage, light and skyline alignment. Rechecking toward the front restores the contradiction. Horizontal bands in the window shader separate as Yuna advances without random flashing.
+- A wall-clock delay sampled the subtitle before it became readable when Unity ran in the background. The test now checks live subtitle opacity and bounds screenshot waits. A later visual review found that the notification was anchored outside its plate. Reparented the notice, added a containment check, reduced phone glow, refined the staff silhouette and kept the final screen brightness constant during fade-out.
+- Added a second route using a virtual gamepad, muted audio and reduced motion. The in-game camera uses fixed targets with fades at the terminal in that mode. No generation credits or WebGL build for M7.
+- Final Unity Editor 6000.3.23f1 runs passed 51 keyboard assertions and 53 muted controller assertions, plus a completion marker per route. The virtual controller holds its requested direction across Editor focus changes. Saved 24 Game View captures and the filtered evidence under Docs/AnomalyScreenshots. The Editor returned to the menu. No claim of a human completion time or listening test.
+
+## M8 · Homecoming
+
+- Playtest report confirmed in the director. Only doors were evaluated in Ride. Added optional object prompts, inspection framing and an exit action for receipts, the coffee row, phone and coat. Tested virtual keys in the Editor.
+- Added a depth-staged connecting corridor for both exits. Correct decisions pass through it before revealing one of seven Nano Banana memories with a live Indonesian caption. The supplied monochrome storyboard informed the lighting. The tool did not identify a numbered Nano Banana version. Wrong decisions preserve the retry without a picture.
+- Made the train itself deteriorate with distance, using mesh overlays, streaks and horizontal tears. The closing anomaly adds a coded clock and an original masked figure modeled with Unity geometry. Retreat clears the cues. The terminal scene stays separate from the watcher.
+- ElevenLabs generated two isolated heel strikes. A follow-up counter read showed a 26-credit increase at account level. Cut, faded and balanced the two clips with FFmpeg. See the audio source notes and receipt. No additional Tripo jobs or WebGL build.
+- First Unity import rescaled the non-power-of-two images. Set NPOT scaling to None and verified the seven original widths. Game View inspection informed changes to the receipt print, cup positioning, phone lenses, coat details and the figure’s position relative to Yuna.
+- M8 passed 77 virtual keyboard and 79 muted, reduced-motion gamepad assertions. Fixed a same-frame resubmit after closing inspection. Preserved the 50 Game View captures and both logs under Docs/HomecomingScreenshots.
+
+## M9 · Three endings and a connected carriage
+
+- Replaced the long placeholder tunnel with a 1.2 m coupling and a full second carriage that shares the original mesh and material assets. Both exit directions reuse it. The player gets a camera crossing before each memory. Wrong doors reveal the watcher in the new aisle.
+- Added an optional reply on the phone in car 6 or 7. The first completed reply persists across retries. The unreturned message retains the original depot finale. A third meeting takes precedence and leaves an empty train. A new visit can add one meeting, with no idle timeout.
+- The color homecoming uses GPT Image after Nano Banana returned HTTP 429. Reused the supplied ending music. See the M9 asset manifest entry. No WebGL work or additional Tripo costs.
+- In the first controller preview the image started fading over the car too soon for a clear view. Moved the memory reveal to 2.24 seconds and updated the old retry whisper assertion for the new dialogue.
+- Unity Play Mode passed 71 muted gamepad assertions and 84 keyboard assertions. Fixed door jamb occlusion in the third encounter, reran the focused missing ending route and replay, and visually confirmed the unobstructed mask. Logs and 54 captures are under Docs/EndingScreenshots.
+
+
+## M10 · Tiered endings, handheld inspection, and Tripo Shinigami
+
+- Rebalanced the three endings into distinct difficulty tiers: **01 Bad (Mudah)** when Yuna ignores anomalies and pushes forward (or misses replying to Ibu), **02 Happy (Sedang)** when she spots every anomaly (`0` ignored) and replies to Ibu on the phone, and **03 ★ Secret Ending Unlocked (Langka) ★** requiring 6 deliberate loops in normal carriages and 3 Shinigami encounters with escalating `00:00` / `*(#$%` decay, celebratory gold badge, and persistent `PlayerPrefs` ending tracker (`Endings X/3`) on the Menu and End Card.
+- Wired Yuna's `Inspect` animation and `PhoneGrip` socket so she physically holds each examined object in her right hand (receipt, single coffee cup leaving the other three on the bench, glowing phone, or folded coat with a visible brass house key while the bag stays on the seat) framed cleanly on the left half of the viewport.
+- Delegated Tripo low-poly Shinigami generation to GPT-6 Luna (`xhigh`), rigged it in Blender 5.2.1 (`13,980` tris, 2K atlas, `Head`/`LeftEye`/`RightEye` bones, recessed dark socket voids + glowing pinprick pupils, `Stare` & `Grin` blend shapes), and wired `ShinigamiGaze.cs` so its head and pupils smoothly track Yuna and the player camera.
+- Rebuilt `Assets/_Game/Scenes/The Last Train.unity` via **The Last Train → Integrate release assets** and verified **153 / 153** automated Play Mode assertions (`0` failures) across Keyboard and Muted Controller + Reduced Motion runs (`112–134 FPS` Editor 1080p).

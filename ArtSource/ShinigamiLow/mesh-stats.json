@@ -1,0 +1,51 @@
+{
+  "file": "TripoCandidate.fbx",
+  "mesh_object_count": 1,
+  "mesh_objects": [
+    {
+      "object": "tripo_node_01a26e1b",
+      "polygons": 7538,
+      "triangles": 13252,
+      "vertices": 6809
+    }
+  ],
+  "polygon_count": 7538,
+  "polygon_type_counts": {
+    "triangles": 1824,
+    "quads": 5714,
+    "ngons": 0
+  },
+  "triangulated_triangle_count": 13252,
+  "vertex_count_sum": 6809,
+  "bounds_min": [
+    -0.181885,
+    -0.33374,
+    -0.0
+  ],
+  "bounds_max": [
+    0.181885,
+    0.33374,
+    0.999512
+  ],
+  "dimensions": [
+    0.36377,
+    0.66748,
+    0.999512
+  ],
+  "center": [
+    0.0,
+    0.0,
+    0.499756
+  ],
+  "texture_images": [
+    {
+      "name": "tripo_image_01a26e1b_0",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    }
+  ],
+  "blender_version": "5.2.1 LTS"
+}
