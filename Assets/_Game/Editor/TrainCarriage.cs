@@ -101,8 +101,8 @@ namespace LastTrainGame.Editor
 
             var skyMaterial = MaterialAsset(new Material(Shader.Find("Last Train/Moving Windows")), "Passing exterior");
             var sky = new GameObject("Passing exterior · shared contrast").transform;
-            game.outside = Box(sky, "West skyline", new Vector3(-1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 46), skyMaterial).GetComponent<Renderer>();
-            Renderer east = Box(sky, "East skyline", new Vector3(1.58f, 1.43f, 0), new Vector3(0.04f, 3.2f, 46), skyMaterial).GetComponent<Renderer>();
+            game.outside = Box(sky, "West skyline", new Vector3(-22.5f, 4.5f, 0), new Vector3(0.08f, 18f, 74), skyMaterial).GetComponent<Renderer>();
+            Renderer east = Box(sky, "East skyline", new Vector3(22.5f, 4.5f, 0), new Vector3(0.08f, 18f, 74), skyMaterial).GetComponent<Renderer>();
             game.outside = CombineSky(sky, game.outside, east, skyMaterial);
             Box(root, "Vestibule walkway", new Vector3(0, -0.115f, 7.44f), new Vector3(1.40f, 0.23f, 0.98f), floor, true);
             Box(root, "Terminal vestibule", new Vector3(0, 1.28f, 7.96f), new Vector3(2.12f, 2.64f, 0.09f), Mat("Depot dark", "#40495b", true));
@@ -131,6 +131,7 @@ namespace LastTrainGame.Editor
             AuthorPlayer(game);
             AuthorStory(game);
             AuthorHaunting(game);
+            AuthorAtmosphere(game);
             if (game.beats == null || game.beats.Length != 7) game.beats = LastTrain.CreateBeats();
             AuthorLighting(game);
         }
@@ -317,7 +318,7 @@ namespace LastTrainGame.Editor
             game.view.backgroundColor = ColorOf("#101524");
             game.view.fieldOfView = 57;
             game.view.nearClipPlane = 0.04f;
-            game.view.farClipPlane = 32;
+            game.view.farClipPlane = 65;
             game.view.allowHDR = false;
             game.view.allowMSAA = false;
             camera.AddComponent<AudioListener>();
@@ -413,6 +414,215 @@ namespace LastTrainGame.Editor
             }
             game.staffSilhouette = staff.gameObject;
             game.staffSilhouette.SetActive(false);
+        }
+
+        private void AuthorAtmosphere(LastTrain game)
+        {
+            var atmosphere = root.gameObject.AddComponent<TrainAtmosphere>();
+            atmosphere.journey = game;
+            game.atmosphere = atmosphere;
+
+            // 1. Hand straps clamped to exact Carriage.fbx overhead handrail (X=±1.08, Y=2.04, between brackets)
+            Material strapBand = Mat("Hand strap band", "#252a3a");
+            Material strapRing = Mat("Hand strap ring", "#d6d9e6");
+            Material posterFrame = Mat("Transit poster frame", "#202638");
+            Material posterCard = Mat("Transit poster card", "#3c4663");
+            Material posterAccent = Mat("Transit poster accent", "#c7b7df", true);
+            Material routeLine = Mat("Transit route line", "#e5c98a", true);
+
+            Transform strapsRoot = Child(root, "Hanging hand straps", Vector3.zero);
+            var strapList = new List<Transform>();
+            float[] strapZs = { -5.4f, -3.6f, -1.8f, 0f, 1.8f, 3.6f, 5.4f };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < strapZs.Length; i++)
+                {
+                    Transform pivot = Child(strapsRoot, $"HandStrap_{side}_{i}", new Vector3(side * 1.08f, 2.04f, strapZs[i]));
+                    // Rail clamp collar wrapped tightly around the 17 mm chrome bar
+                    Box(pivot, "Rail collar", Vector3.zero, new Vector3(0.044f, 0.044f, 0.042f), strapBand);
+                    Box(pivot, "Strap belt", new Vector3(0f, -0.075f, 0f), new Vector3(0.014f, 0.13f, 0.026f), strapBand);
+                    Box(pivot, "Ring top", new Vector3(0f, -0.145f, 0f), new Vector3(0.016f, 0.018f, 0.088f), strapRing);
+                    Box(pivot, "Ring bottom", new Vector3(0f, -0.230f, 0f), new Vector3(0.016f, 0.020f, 0.088f), strapRing);
+                    Box(pivot, "Ring front", new Vector3(0f, -0.188f, 0.039f), new Vector3(0.016f, 0.085f, 0.014f), strapRing);
+                    Box(pivot, "Ring back", new Vector3(0f, -0.188f, -0.039f), new Vector3(0.016f, 0.085f, 0.014f), strapRing);
+                    strapList.Add(pivot);
+                }
+
+                // Subtle overhead transit route strips mounted cleanly above the luggage rack
+                for (int bay = 0; bay < 3; bay++)
+                {
+                    float pz = -3.6f + bay * 3.6f;
+                    Transform poster = Child(root, $"TransitPoster_{side}_{bay}", new Vector3(side * 1.38f, 2.34f, pz));
+                    poster.localRotation = Quaternion.Euler(12f, side > 0 ? 90f : -90f, 0f);
+                    Box(poster, "Frame", Vector3.zero, new Vector3(1.06f, 0.18f, 0.014f), posterFrame);
+                    Box(poster, "Card", new Vector3(0f, 0f, -0.008f), new Vector3(0.98f, 0.14f, 0.006f), posterCard);
+                    Box(poster, "Route bar", new Vector3(0f, 0.012f, -0.012f), new Vector3(0.80f, 0.014f, 0.004f), bay == 1 ? routeLine : posterAccent);
+                    for (int dot = -2; dot <= 2; dot++)
+                        Box(poster, "Stop node", new Vector3(dot * 0.18f, 0.012f, -0.014f), new Vector3(0.024f, 0.024f, 0.004f), strapRing);
+                }
+            }
+            atmosphere.handStraps = strapList.ToArray();
+
+            // 2. World-space Car Number Plate beside front doorway
+            Box(root, "Car number plate", new Vector3(0.74f, 1.89f, 6.82f), new Vector3(0.28f, 0.085f, 0.014f), posterFrame);
+            game.carNumberText = WorldSign("CAR 01", new Vector3(0.74f, 1.89f, 6.811f), 0.042f, "#d0bee8");
+
+            // 3. Real 3D Passing Night City outside both windows (catenary poles, mid buildings, far skyline)
+            Author3DCity(atmosphere);
+
+            // 4. Cyberpunk 3D spatial fragmentation glitch shards + RGB chromatic clock/sign ghosts
+            AuthorCyberpunkGlitch(atmosphere);
+
+            // 5. Soft passing warm city streetlight sweep outside windows (non-strobing)
+            Light sweep = Child(root, "City night sweep", new Vector3(1.85f, 1.55f, 8f)).gameObject.AddComponent<Light>();
+            sweep.type = LightType.Point;
+            sweep.color = ColorOf("#ffbe76");
+            sweep.range = 8.5f;
+            sweep.intensity = 0f;
+            sweep.shadows = LightShadows.None;
+            atmosphere.citySweepLight = sweep;
+
+            // 6. Subtle floating ambient dust motes catching fluorescent light
+            var dustObj = Child(root, "Carriage dust", new Vector3(0f, 1.45f, 0f)).gameObject;
+            var ps = dustObj.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 11f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.06f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.016f, 0.030f);
+            main.startColor = new Color(0.84f, 0.89f, 1f, 0.14f);
+            main.maxParticles = 32;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            var emission = ps.emission;
+            emission.rateOverTime = 4f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(2.1f, 1.9f, 12.2f);
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) }
+            );
+            col.color = grad;
+            var psRenderer = dustObj.GetComponent<ParticleSystemRenderer>();
+            Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            if (particleShader)
+            {
+                var dustMat = new Material(particleShader) { color = new Color(0.86f, 0.90f, 1f, 0.16f) };
+                if (dustMat.HasProperty("_Surface")) dustMat.SetFloat("_Surface", 1f);
+                if (dustMat.HasProperty("_Blend")) dustMat.SetFloat("_Blend", 0f);
+                psRenderer.sharedMaterial = MaterialAsset(dustMat, "Carriage dust mote");
+            }
+            atmosphere.dustParticles = ps;
+
+            // Wire HUD vignette if TrainUI authored it
+            var vignetteObj = GameObject.Find("Composure vignette");
+            if (vignetteObj)
+            {
+                atmosphere.vignetteGroup = vignetteObj.GetComponent<CanvasGroup>();
+                atmosphere.vignetteImage = vignetteObj.GetComponent<UnityEngine.UI.RawImage>();
+            }
+        }
+
+        private void Author3DCity(TrainAtmosphere atmosphere)
+        {
+            Transform cityRoot = Child(root, "Passing 3D night city", Vector3.zero);
+            Material concrete = Mat("City viaduct", "#1b2234", true);
+            Material poleMetal = Mat("City catenary pole", "#2c354c", true);
+            Material bldgDark = Mat("City building dark", "#131929", true);
+            Material bldgMid = Mat("City building mid", "#1b2338", true);
+            Material bldgFar = Mat("City skyline far", "#0f1524", true);
+            Material winWarm = Mat("City window warm", "#f0c98d", true);
+            Material winCool = Mat("City window cool", "#9ec0eb", true);
+            Material neonCyan = Mat("City neon cyan", "#7aa6d9", true);
+            Material neonPink = Mat("City neon magenta", "#b692c8", true);
+            Material beaconRed = Mat("City beacon red", "#d65a6a", true);
+
+            // Static elevated viaduct parapet wall along both sides outside the train
+            for (int side = -1; side <= 1; side += 2)
+                Box(cityRoot, "Viaduct parapet " + side, new Vector3(side * 2.55f, 0.15f, 0f), new Vector3(0.28f, 1.35f, 58f), concrete);
+
+            // Near layer: steel catenary power poles zipping past right outside the windows
+            var nearList = new List<Transform>();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    float z = -25f + i * 9.3f + (side > 0 ? 0f : 4.5f);
+                    Transform pole = Child(cityRoot, $"CatenaryPole_{side}_{i}", new Vector3(side * 2.72f, 0f, z));
+                    Box(pole, "Mast", new Vector3(0f, 2.3f, 0f), new Vector3(0.14f, 5.2f, 0.14f), poleMetal);
+                    Box(pole, "Crossarm", new Vector3(-side * 0.45f, 3.65f, 0f), new Vector3(0.95f, 0.08f, 0.08f), poleMetal);
+                    Box(pole, "Signal lamp", new Vector3(-side * 0.14f, 1.75f, 0f), new Vector3(0.06f, 0.16f, 0.06f), i % 3 == 0 ? winWarm : neonCyan);
+                    nearList.Add(pole);
+                }
+            }
+            atmosphere.cityNearProps = nearList.ToArray();
+
+            // Mid layer: varied 3D city office/apartment blocks with lit window bands & neon accents
+            var midList = new List<Transform>();
+            float[] midHeights = { 9.5f, 14.2f, 7.8f, 16.5f, 11.4f, 8.6f, 13.8f, 10.2f, 15.0f, 9.0f, 12.6f, 7.4f };
+            float[] midDepths = { 3.6f, 4.4f, 3.1f, 4.8f, 3.8f, 3.3f, 4.2f, 3.5f, 4.5f, 3.2f, 4.0f, 3.4f };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < midHeights.Length; i++)
+                {
+                    float z = -26f + i * 4.55f + (side > 0 ? 0.8f : -0.9f);
+                    float xDist = 7.4f + (i % 3) * 2.15f;
+                    float h = midHeights[i];
+                    float d = midDepths[i];
+                    float w = 3.2f + (i % 2) * 1.1f;
+                    Transform bldg = Child(cityRoot, $"CityBlock_{side}_{i}", new Vector3(side * xDist, 0f, z));
+                    Box(bldg, "Tower", new Vector3(0f, h * 0.5f - 2.6f, 0f), new Vector3(w, h, d), (i % 2 == 0) ? bldgDark : bldgMid);
+                    // Emissive window strips facing the train
+                    float faceX = -side * (w * 0.5f + 0.03f);
+                    int floors = Mathf.Min(5, Mathf.FloorToInt(h / 2.2f));
+                    for (int f = 0; f < floors; f++)
+                    {
+                        if ((i + f) % 3 == 2) continue;
+                        float wy = 0.6f + f * 1.65f;
+                        Material wMat = (f == 0 && i % 4 == 0) ? neonCyan : ((f == 1 && i % 5 == 0) ? neonPink : ((i + f) % 2 == 0 ? winWarm : winCool));
+                        Box(bldg, "WinRow " + f, new Vector3(faceX, wy, 0f), new Vector3(0.04f, 0.34f, d * 0.72f), wMat);
+                    }
+                    // Rooftop aviation beacon on tall buildings
+                    if (h > 12f)
+                        Box(bldg, "Beacon", new Vector3(0f, h - 2.45f, 0f), new Vector3(0.22f, 0.22f, 0.22f), beaconRed);
+                    midList.Add(bldg);
+                }
+            }
+            atmosphere.cityMidBuildings = midList.ToArray();
+
+            // Far layer: tall background skyline skyscrapers for deep 3D perspective parallax
+            var farList = new List<Transform>();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    float z = -28f + i * 10.8f + (side > 0 ? 2.2f : -2.4f);
+                    float h = 19f + (i % 3) * 5.5f;
+                    Transform tower = Child(cityRoot, $"Skyscraper_{side}_{i}", new Vector3(side * (16.8f + (i % 2) * 2.2f), 0f, z));
+                    Box(tower, "Shaft", new Vector3(0f, h * 0.5f - 3.5f, 0f), new Vector3(4.5f, h, 5.2f), bldgFar);
+                    Box(tower, "Crown strip", new Vector3(-side * 2.28f, h - 4.8f, 0f), new Vector3(0.06f, 0.32f, 4.4f), i % 2 == 0 ? neonCyan : winWarm);
+                    Box(tower, "Roof light", new Vector3(0f, h - 3.35f, 0f), new Vector3(0.28f, 0.28f, 0.28f), beaconRed);
+                    farList.Add(tower);
+                }
+            }
+            atmosphere.cityFarTowers = farList.ToArray();
+        }
+
+        private void AuthorCyberpunkGlitch(TrainAtmosphere atmosphere)
+        {
+            // 3D horizontal-slice tearing & chromatic scanlines now run directly on the carriage
+            // geometry in CarriagePatina.shader using the game's midnight-lavender/amber palette.
+            atmosphere.glitchSlices = Array.Empty<Transform>();
+
+            // Palette-matched chromatic split ghost signs behind the digital clock and front EXIT/OVERTIME sign
+            atmosphere.clockGhostCyan = WorldSign("00:00", new Vector3(0f, 2.31f, 6.710f), 0.16f, "#89b4ff");
+            atmosphere.clockGhostMagenta = WorldSign("00:00", new Vector3(0f, 2.31f, 6.709f), 0.16f, "#e2b494");
+            atmosphere.signGhostCyan = WorldSign("EXIT", new Vector3(0f, 1.89f, 6.808f), 0.062f, "#89b4ff");
+            atmosphere.signGhostMagenta = WorldSign("EXIT", new Vector3(0f, 1.89f, 6.807f), 0.062f, "#e2b494");
         }
 
         private UnityEngine.UI.Text WorldSign(string message, Vector3 pos, float height, string color)

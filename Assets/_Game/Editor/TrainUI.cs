@@ -25,13 +25,22 @@ namespace LastTrainGame.Editor
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             new GameObject("UI input", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
+            // Subtle non-blocking radial vignette behind overlays for cinematic framing
+            var vignette = Full(ui.transform, "Composure vignette");
+            var vigImg = vignette.AddComponent<RawImage>();
+            vigImg.raycastTarget = false;
+            var vigGroup = vignette.AddComponent<CanvasGroup>();
+            vigGroup.alpha = 0.22f;
+            vigGroup.interactable = false;
+            vigGroup.blocksRaycasts = false;
+
             game.menu = Full(ui.transform, "Main menu");
             Curtain(game.menu.transform, 0.34f);
             var sheet = Panel(game.menu.transform, "Last service", 72, 118, 487, 486, WithAlpha(Night, 0.95f));
             Skin(sheet.gameObject, "card-plate");
             Label(sheet, "00:00     /     THE LAST SERVICE", 33, 22, 405, 29, 16, Lilac, TextAnchor.MiddleLeft, true);
             Skin(Panel(sheet, "Divider", 33, 53, 120, 12, Color.white).gameObject, "divider-rule", false);
-            Label(sheet, "The Last Train", 30, 66, 425, 83, 57, Ink, TextAnchor.MiddleLeft, true);
+            AddSoftShadow(Label(sheet, "The Last Train", 30, 66, 425, 83, 57, Ink, TextAnchor.MiddleLeft, true));
             Label(sheet, "Late service. Stay awake until your stop.", 33, 157, 415, 58, 22, Muted, TextAnchor.UpperLeft);
             game.playButton = Action(sheet, "Begin journey", 33, 224, 421, game.Begin, true);
             Text audio = Action(sheet, "Sound  /  On", 33, 282, 203, game.ToggleAudio).GetComponentInChildren<Text>();
@@ -44,7 +53,17 @@ namespace LastTrainGame.Editor
                 33, 434, 429, 26, 14, Lilac, TextAnchor.MiddleLeft);
 
             game.hud = Full(ui.transform, "Ride HUD");
+            // Unobtrusive top-left diegetic carriage badge
+            var carBadge = Panel(game.hud.transform, "Carriage badge", 28, 22, 230, 34, WithAlpha(Night, 0.45f));
+            Skin(carBadge.gameObject, "prompt-plate");
+            Text hudCarText = AddSoftShadow(Label(carBadge, "GERBONG 01   /   23:42", 14, 0, 202, 34, 14, Lilac, TextAnchor.MiddleLeft, true));
+            var hudCarGroup = carBadge.gameObject.AddComponent<CanvasGroup>();
+            hudCarGroup.alpha = 0.56f;
+            hudCarGroup.interactable = false;
+            hudCarGroup.blocksRaycasts = false;
+
             var promptPlate = Panel(game.hud.transform, "Prompt plate", 340, 612, 600, 64, WithAlpha(Night, 0.84f));
+            var promptGroup = promptPlate.gameObject.AddComponent<CanvasGroup>();
             Text prompt = Label(promptPlate, "", 54, 0, 492, 64, 23, Ink, TextAnchor.MiddleCenter, true);
             var shadow = prompt.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.03f, 0.05f, 0.1f, 0.93f);
@@ -65,7 +84,7 @@ namespace LastTrainGame.Editor
 
             var whisper = Panel(game.hud.transform, "Whisper", 250, 536, 780, 56, WithAlpha(Night, 0.60f));
             Skin(whisper.gameObject, "prompt-plate");
-            Text whisperLabel = Label(whisper, "", 24, 0, 732, 56, 21, Muted, TextAnchor.MiddleCenter);
+            Text whisperLabel = AddSoftShadow(Label(whisper, "", 24, 0, 732, 56, 21, Muted, TextAnchor.MiddleCenter));
             whisperLabel.fontStyle = FontStyle.Italic;
             game.whisperText = whisperLabel;
             game.whisperGroup = whisper.gameObject.AddComponent<CanvasGroup>();
@@ -126,13 +145,32 @@ namespace LastTrainGame.Editor
             game.phoneNotice.blocksRaycasts = false;
 
             game.inspection = Full(ui.transform, "Examine");
-            var note = Panel(game.inspection.transform,"Keepsake",748,150,468,408,Night);
-            Skin(note.gameObject,"card-plate");
-            game.detailLabel=Label(note,"Object",36,34,398,40,20,Lilac,TextAnchor.MiddleLeft,true);
-            game.detailLine=Label(note,"Note",36,92,396,152,23,Ink,TextAnchor.UpperLeft);
-            game.closeDetail=Action(note,"Back",36,254,396,game.CloseInspection,true);
-            game.replyButton=Action(note,"Reply",36,309,396,game.SendReply);
+            var note = Panel(game.inspection.transform, "Keepsake", 748, 146, 468, 416, Night);
+            var noteGroup = note.gameObject.AddComponent<CanvasGroup>();
+            Skin(note.gameObject, "card-plate");
+            // Diegetic phone status header (only shown when inspecting the smartphone)
+            var phoneStrip = Panel(note, "Phone status strip", 36, 20, 396, 24, WithAlpha(Night, 0.55f));
+            Text phoneStatusText = Label(phoneStrip, "23:54   ·   Tidak ada layanan   ·   4%", 6, 0, 384, 24, 13, Muted, TextAnchor.MiddleRight);
+            phoneStrip.gameObject.SetActive(false);
+            game.detailLabel = Label(note, "Object", 36, 46, 398, 34, 20, Lilac, TextAnchor.MiddleLeft, true);
+            Skin(Panel(note, "Inspect divider", 36, 82, 112, 10, Color.white).gameObject, "divider-rule", false);
+            game.detailLine = AddSoftShadow(Label(note, "Note", 36, 98, 396, 152, 23, Ink, TextAnchor.UpperLeft));
+            game.closeDetail = Action(note, "Back", 36, 260, 396, game.CloseInspection, true);
+            game.replyButton = Action(note, "Reply", 36, 315, 396, game.SendReply);
             game.inspection.SetActive(false);
+
+            var polish = ui.AddComponent<TrainUIPolish>();
+            polish.journey = game;
+            polish.promptRect = promptPlate;
+            polish.promptGroup = promptGroup;
+            polish.whisperRect = whisper;
+            polish.inspectCardRect = note;
+            polish.inspectCardGroup = noteGroup;
+            polish.phoneStatusStrip = phoneStrip.gameObject;
+            polish.phoneStatusText = phoneStatusText;
+            polish.hudCarGroup = hudCarGroup;
+            polish.hudCarText = hudCarText;
+            game.uiPolish = polish;
 
             var album=Full(ui.transform,"Letters from home");
             Curtain(album.transform,1);
@@ -225,6 +263,14 @@ namespace LastTrainGame.Editor
             var panel = Rect(parent, name, x, y, width, height);
             panel.gameObject.AddComponent<Image>().color = color;
             return panel;
+        }
+
+        private static Text AddSoftShadow(Text text)
+        {
+            var s = text.gameObject.AddComponent<Shadow>();
+            s.effectColor = new Color(0.02f, 0.03f, 0.08f, 0.82f);
+            s.effectDistance = new Vector2(1.5f, -1.5f);
+            return text;
         }
 
         internal static Text Label(Transform parent, string value, float x, float y, float width, float height,

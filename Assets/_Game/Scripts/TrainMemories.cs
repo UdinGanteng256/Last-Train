@@ -93,6 +93,7 @@ namespace LastTrainGame
             secretChimePlayed = false;
             if (inspection) inspection.SetActive(false);
             if (watcher) watcher.gameObject.SetActive(false);
+            if (watcherGaze) watcherGaze.SetLoom(false);
             Wear = 0;
             if (patina) patina.SetActive(false);
             handSocket = FindBone("PhoneGrip") ?? FindBone("Right_Hand");
@@ -247,40 +248,41 @@ namespace LastTrainGame
             Quaternion desiredRot;
             Vector3 desiredScale = heldOriginScale;
 
-            Vector3 faceAndCamNormal = (character.up * 0.62f + character.forward * 0.68f - character.right * 0.38f).normalized;
-            Vector3 flatForward = Vector3.Cross(character.right, faceAndCamNormal).normalized;
+            // Orient the front face (+Y) ~70° upright facing Yuna's eyes and angled toward the 3/4 camera
+            // on her left so her upright fingers cradle the back while both Yuna and the player read the item cleanly.
+            Vector3 itemNormal = (-character.forward * 0.58f + Vector3.up * 0.26f - character.right * 0.56f).normalized;
+            Vector3 itemTop = Vector3.ProjectOnPlane(Vector3.up, itemNormal).normalized;
+            if (itemTop.sqrMagnitude < 0.001f) itemTop = Vector3.up;
 
             if (examined == seatPhone)
             {
-                desiredPos = handPos + character.forward * 0.028f + character.up * 0.032f - character.right * 0.014f;
-                desiredRot = Quaternion.LookRotation(flatForward, faceAndCamNormal);
-                desiredScale = heldOriginScale * 0.92f;
+                desiredPos = handPos + itemNormal * 0.020f + Vector3.up * 0.036f - character.right * 0.008f;
+                desiredRot = Quaternion.LookRotation(itemTop, itemNormal);
+                desiredScale = heldOriginScale * 0.78f;
                 if (phoneGlow)
                 {
-                    phoneGlow.transform.position = desiredPos + faceAndCamNormal * 0.09f;
-                    phoneGlow.intensity = 0.055f;
+                    phoneGlow.transform.position = desiredPos + itemNormal * 0.07f;
+                    phoneGlow.intensity = 0.022f;
                 }
             }
             else if (examined == cupRow)
             {
-                desiredPos = handPos + character.forward * 0.025f + character.up * 0.036f - character.right * 0.01f;
+                desiredPos = handPos + character.forward * 0.020f + character.up * 0.028f - character.right * 0.008f;
                 desiredRot = Quaternion.LookRotation(character.forward, Vector3.up);
-                desiredScale = heldOriginScale;
+                desiredScale = heldOriginScale * 0.92f;
             }
             else if (examined == coatProp)
             {
-                desiredPos = handPos + character.forward * 0.055f - character.up * 0.025f - character.right * 0.02f;
-                Vector3 coatNormal = (character.up * 0.78f + character.forward * 0.52f - character.right * 0.34f).normalized;
-                Vector3 coatFwd = Vector3.Cross(character.right, coatNormal).normalized;
-                desiredRot = Quaternion.LookRotation(coatFwd, coatNormal);
-                desiredScale = heldOriginScale * 0.64f;
+                desiredPos = handPos + character.forward * 0.045f - character.up * 0.028f - character.right * 0.018f;
+                desiredRot = Quaternion.LookRotation(itemTop, itemNormal);
+                desiredScale = heldOriginScale * 0.56f;
             }
             else
             {
-                // Receipt / duplicate receipt held tilted between thumb and fingers.
-                desiredPos = handPos + character.forward * 0.032f + character.up * 0.028f - character.right * 0.012f;
-                desiredRot = Quaternion.LookRotation(flatForward, faceAndCamNormal);
-                desiredScale = heldOriginScale * 0.84f;
+                // Portrait thermal receipt (mesh long axis is local X -> rotate +90° around Y) held upright in her hand.
+                desiredPos = handPos + itemNormal * 0.018f + Vector3.up * 0.044f - character.right * 0.006f;
+                desiredRot = Quaternion.LookRotation(itemTop, itemNormal) * Quaternion.Euler(0f, 90f, 0f);
+                desiredScale = heldOriginScale * 0.58f;
             }
 
             Vector3 originWorldPos = heldOriginParent ? heldOriginParent.TransformPoint(heldOriginPos) : heldOriginPos;
@@ -390,6 +392,7 @@ namespace LastTrainGame
             float depth = Meetings >= 3 ? 1.95f : Meetings == 2 ? 2.25f : 2.65f;
             watcher.SetPositionAndRotation(gangway.TransformPoint(.14f, 0, depth),
                 gangway.rotation * Quaternion.Euler(0, 0, -4));
+            if (watcherGaze) watcherGaze.SetLoom(Meetings >= 3);
         }
 
         private void BeginLost()
@@ -397,6 +400,7 @@ namespace LastTrainGame
             Outcome = Finale.Missing;
             endingElapsed = 0;
             secretChimePlayed = false;
+            if (watcherGaze) watcherGaze.SetLoom(true);
             SetScreen(ScreenState.TerminalEnding);
             trainAudio.Stop();
             music.Stop();

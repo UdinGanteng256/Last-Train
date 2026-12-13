@@ -50,6 +50,24 @@ Verified from the final FBX with `/Applications/Blender.app/Contents/MacOS/Blend
 
 The generated mesh keeps the full hooded silhouette, porcelain mask, glowing pupils, tattered coat, and clawed hands. The mask grin is smaller than the close-up reference, and Tripo added a few small strap-like details despite the prompt. The final palette is dark charcoal with ochre panels, though the ochre is prominent.
 
+## Tripo biped rig and animation
+
+- Source textured model: `01a26e1a-ff4b-73c4-8add-7e906d756200` (reused; no mesh regeneration).
+- Rig task: `01a26e75-e2e2-756e-a5cb-554605afecfb`; rigged model: `01a26e76-0cd2-7a2a-b58e-5d0e0ea963f9`.
+- Clean Blender-preset export: `TripoRigged.fbx`; export task `01a26e76-b73e-75fc-8fd7-c1d50e079f68`.
+- Animation: chose the biped `freaky` preset (`preset:biped:freaky`) from 101 listed biped presets; retarget task `01a26e76-b92f-7c1b-8dcd-1535c641ab9e`. Other relevant titles included `idle`, `look_around`, `frightened`, `afraid`, and `scared_01`/`scared_02`; there were no `stalking` or `zombie` titles.
+- Baked Blender-preset export: `TripoAnim.fbx`; export task `01a26e77-1aff-7763-9838-ea92f61991d3`.
+
+### Blender rig inspection
+
+Blender 5.2.1 imported both FBXs. Each contains one 78-bone `Armature`. Main chains are `BoneRoot > Hip > Pelvis > L_Thigh > L_Calf > L_Foot` and the matching `R_` leg; `Hip > Waist > Spine01 > Spine02 > NeckTwist01 > NeckTwist02 > Head`; and `Spine02 > L_Clavicle > L_Upperarm > L_Forearm > L_Hand` with the matching `R_` arm. Hands include `Thumb`, `Index`, `Mid`, `Ring`, and `Pinky` finger bones numbered 1–3. The skeleton also has twist, knee/elbow share, facial, and eye bones.
+
+The character mesh has 6,809/6,809 weighted vertices (100%) across 51 vertex groups. `TripoRigged.fbx` has 0 actions; `TripoAnim.fbx` has 1 action, `Armature|freaky.001`, frames 1–20. A Blender render check at frames 1, 10, and 20 showed hunched posture, a lowered head, and raised claw-like hands; the motion reads as eerie for the Shinigami.
+
+### Credit estimate
+
+Tripo's current pricing reference lists rigging at 20 credits and text-to-animation at 20 credits per model. Estimated reference total for this rig plus one animation task: about 40 credits if preset retargeting uses the listed animation rate. The MCP responses did not report the actual account debit, and the pricing page does not separately state the preset-retarget rate; actual usage is therefore unverified. [Tripo Studio pricing and credits](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits).
+
 ## Credit estimate
 
 Tripo's published Studio pricing lists Smart Mesh P2.0 at 100 credits per generation. Texturing is a separate tier-based charge; the 2K standard tier's exact charge and the initial multiview image-generation charge were not returned by MCP. The task responses did not report actual credits or remaining balance, so the total charge is unknown. See [Tripo Studio pricing and credits](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits) and [Tripo texture and PBR guidance](https://www.tripo3d.ai/product-doc/studio/module-post-processing/texture-pbr).

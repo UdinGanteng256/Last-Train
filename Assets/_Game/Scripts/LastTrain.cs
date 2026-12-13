@@ -44,7 +44,9 @@ namespace LastTrainGame
         public Renderer seatPhoneScreen;
         public Light phoneGlow;
         public Renderer[] dimmedLamps;
-        public Text frontSignText, clockText;
+        public Text frontSignText, clockText, carNumberText;
+        public TrainAtmosphere atmosphere;
+        public TrainUIPolish uiPolish;
         public CanvasGroup fade;
         public GameObject menu, hud, pause, credits, finished, ending;
         public GameObject promptPlate;
@@ -65,6 +67,13 @@ namespace LastTrainGame
         public bool Terminal => state == ScreenState.TerminalEnding;
         public bool InRearView => cameraRearBlend > 0.5f;
         public float SettleBlend => settle;
+        public bool ReducedMotion => reducedMotion;
+        public float TravelSpeed => travelSpeed;
+        public bool IsRiding => state == ScreenState.Ride;
+        public bool IsPaused => state == ScreenState.Pause;
+        public bool IsAnomalyActive => state == ScreenState.Ride && Current != null && Current.isAnomaly;
+        public float WalkBlend => walkBlend;
+        public GameObject CurrentNearestObject => state == ScreenState.Ride ? NearestObject() : null;
 
         private const float Beginning = -5.25f;
         private const float WalkSpeed = 1.52f;
@@ -454,6 +463,7 @@ namespace LastTrainGame
             if (whisperGroup) whisperGroup.alpha = 0;
             if (clockText) clockText.text = Current.clockStart;
             if (frontSignText) frontSignText.text = Current.frontSign;
+            if (carNumberText) carNumberText.text = LoopCount >= 3 ? "CAR 00" : $"CAR {Current.carLabel}";
             ApplyClueEmphasis();
             if (receiptDuplicate) receiptDuplicate.SetActive(!string.IsNullOrEmpty(Current.anomalyKind) && Current.anomalyKind == "receipts");
             if (cupRow) cupRow.SetActive(Current.anomalyKind == "office");
@@ -544,7 +554,17 @@ namespace LastTrainGame
             bool facingBack = Vector3.Dot(flat.normalized, Vector3.back) >= FaceBackDot;
             facingBackTime = facingBack ? facingBackTime + dt : 0;
             bool shouldSettle = facingBackTime >= FaceBackHold;
-            if (shouldSettle != settled) settled = shouldSettle;
+            if (shouldSettle != settled)
+            {
+                settled = shouldSettle;
+                if (settled && Current.isAnomaly && cues)
+                {
+                    float prior = cues.pitch;
+                    cues.pitch = 0.85f;
+                    PlayCue(confirm, 0.08f);
+                    cues.pitch = prior;
+                }
+            }
             float settleSeconds = reducedMotion ? 0.35f : 0.8f;
             settle = Mathf.MoveTowards(settle, settled ? 1f : 0f, dt / settleSeconds);
 
@@ -860,7 +880,7 @@ namespace LastTrainGame
             }
             RenderSettings.ambientLight = ColorOf("#6f788c");
             motor.enabled = false;
-            motor.transform.position = new Vector3(1.0f, 0f, 4.80f);
+            motor.transform.position = new Vector3(0.86f, 0f, 4.80f);
             motor.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
             character.localPosition = Vector3.zero;
             character.localRotation = Quaternion.identity;
@@ -913,32 +933,32 @@ namespace LastTrainGame
             {
                 if (!endingRest.ContainsKey(bone.name)) endingRest[bone.name] = bone.localRotation;
             }
-            Pose("Hips", 5, 0, 0);
-            Pose("Chest", 9, 0, -4);
-            Pose("Head", 17, 6, 7);
-            Pose("Tail", -10, 0, 4);
-            Pose("Left_UpperLeg", -78, 0, -6);
-            Pose("Right_UpperLeg", -73, 0, 6);
-            Pose("Left_LowerLeg", 72, 0, 0);
-            Pose("Right_LowerLeg", 67, 0, 0);
+            Pose("Hips", 4, 0, 0);
+            Pose("Chest", 10, 0, -3);
+            Pose("Head", 20, 6, 6);
+            // Negative X drops the ponytail vertically down along her back so it stays completely clear of the backrest.
+            Pose("Tail", -30, 0, 6);
+            Pose("Left_UpperLeg", -80, 0, -5);
+            Pose("Right_UpperLeg", -75, 0, 5);
+            Pose("Left_LowerLeg", 74, 0, 0);
+            Pose("Right_LowerLeg", 69, 0, 0);
             Pose("Left_Foot", 8, 0, 0);
             Pose("Right_Foot", 6, 0, 0);
-            Pose("Left_UpperArm", 5, 0, -7);
-            Pose("Right_UpperArm", 16, 0, -13);
-            Pose("Left_LowerArm", -36, 0, 0);
-            Pose("Right_LowerArm", -29, 0, 0);
-            Pose("Left_Hand", 0, 0, 0);
-            Pose("Right_Hand", 0, 0, 0);
+            // Angle both arms forward and clear of hips/skirt so forearms rest naturally on her lap.
+            Pose("Left_UpperArm", -26, 0, 20);
+            Pose("Right_UpperArm", -22, 0, -20);
+            Pose("Left_LowerArm", -34, 18, 6);
+            Pose("Right_LowerArm", -30, -16, -6);
+            Pose("Left_Hand", 8, 0, -8);
+            Pose("Right_Hand", 8, 0, 8);
 
             Transform hips = FindBone("Hips");
-            if (hips) character.position += Vector3.up * (0.545f - hips.position.y);
+            if (hips) character.position += Vector3.up * (0.565f - hips.position.y);
 
             endingHand = FindBone("Right_Hand");
             if (seatPhone)
             {
-                Vector3 hand = endingHand ? endingHand.position : motor.transform.position + new Vector3(0, 0.55f, -0.3f);
-                seatPhone.transform.position = new Vector3(
-                    Mathf.Clamp(hand.x - .06f, .86f, 1.05f), 0.492f, 5.125f);
+                seatPhone.transform.position = new Vector3(0.95f, 0.492f, 5.165f);
             }
             endingRest.Clear();
         }
@@ -1256,11 +1276,12 @@ namespace LastTrainGame
             {
                 Vector3 inspectPos = motor.transform.position;
                 Vector3 handFocus = handSocket ? handSocket.position : inspectPos + new Vector3(-0.16f, 1.24f, -0.18f);
-                // Frame Yuna and her held item cleanly on the left half of the viewport so the right-side card never covers them.
-                float camX = Mathf.Clamp(inspectPos.x - 0.34f, -0.52f, 0.52f);
-                float camZ = Mathf.Clamp(inspectPos.z - 0.96f, -6.35f, 6.35f);
-                Vector3 cam = new Vector3(camX, 1.46f, camZ);
-                Vector3 inspectLook = Vector3.Lerp(new Vector3(inspectPos.x, 1.32f, inspectPos.z), handFocus, 0.55f) + new Vector3(0.24f, -0.02f, 0f);
+                // 3/4 side-front framing so we see Yuna genuinely looking down at the item in her palm,
+                // cleanly framed on the left half of the viewport away from the right-side card.
+                float camX = Mathf.Clamp(inspectPos.x - 0.52f, -0.58f, 0.58f);
+                float camZ = Mathf.Clamp(inspectPos.z - 0.80f, -6.35f, 6.35f);
+                Vector3 cam = new Vector3(camX, 1.48f, camZ);
+                Vector3 inspectLook = Vector3.Lerp(new Vector3(inspectPos.x, 1.35f, inspectPos.z), handFocus, 0.52f) + new Vector3(0.22f, -0.02f, 0f);
                 AimCamera(cam, inspectLook, dt, .22f);
                 return;
             }
@@ -1273,6 +1294,19 @@ namespace LastTrainGame
             // Lift over Yuna while the rear framing takes over; a straight lerp would pass through her head.
             position.y += Mathf.Sin(cameraRearBlend * Mathf.PI) * 0.26f;
 
+            // Subtle physical train sway and walking cadence (disabled in Reduced Motion).
+            float rollDeg = 0f;
+            if (!reducedMotion && state == ScreenState.Ride)
+            {
+                float trainMove = Mathf.Clamp01(Mathf.Abs(travelSpeed));
+                float t = Time.unscaledTime;
+                float railPulse = Mathf.Sin(t * 2.2f) * 0.006f + Mathf.Sin(t * 5.6f) * 0.0025f;
+                float walkBob = Mathf.Sin(animationTime * 9.5f) * 0.010f * walkBlend;
+                position.x += Mathf.Sin(t * 1.15f) * 0.007f * trainMove;
+                position.y += railPulse * trainMove + walkBob;
+                rollDeg = (Mathf.Sin(t * 1.15f) * 0.28f + Mathf.Sin(t * 2.9f) * 0.10f) * trainMove;
+            }
+
             var frontLook = new Vector3(p.x * 0.4f + 0.12f, 1.04f, p.z + 1.52f);
             var rearLook = new Vector3(p.x * 0.35f, 1.04f, p.z - 1.52f);
             Vector3 look = Vector3.Lerp(frontLook, rearLook, cameraRearBlend);
@@ -1280,7 +1314,7 @@ namespace LastTrainGame
 
             Transform cameraTransform = view.transform;
             cameraTransform.position = Vector3.SmoothDamp(cameraTransform.position, position, ref cameraVelocity, 0.21f, 25, dt);
-            Quaternion aim = Quaternion.LookRotation(look - cameraTransform.position);
+            Quaternion aim = Quaternion.LookRotation(look - cameraTransform.position) * Quaternion.Euler(0f, 0f, rollDeg);
             cameraTransform.rotation = Quaternion.Slerp(cameraTransform.rotation, aim, dt * 8);
         }
 

@@ -138,8 +138,9 @@ namespace LastTrainGame.Editor
             Assert(game.promptPlate && game.promptButton && game.whisperGroup && game.endingGroup
                 && game.phoneNotice && game.phoneSender && game.phoneBody && game.rearExit
                 && game.rearDoorLeft && game.rearDoorRight && game.frontSignText && game.clockText
-                && game.endingTierLabel && game.endingTrackerLabel && game.menuTrackerLabel && game.watcherGaze,
-                "prompt, whisper, ending, difficulty tier, tracker, watcher gaze and rear-door references are authored");
+                && game.endingTierLabel && game.endingTrackerLabel && game.menuTrackerLabel && game.watcherGaze
+                && game.watcherGaze.animator && game.watcherGaze.animator.runtimeAnimatorController,
+                "prompt, whisper, ending, difficulty tier, tracker, animated watcher gaze and rear-door references are authored");
             Assert(game.seatPhone && game.receiptDuplicate && game.cupRow && game.coatProp
                 && game.staffSilhouette && game.seatPhoneScreen && game.phoneGlow,
                 "anomaly props are authored and start hidden");

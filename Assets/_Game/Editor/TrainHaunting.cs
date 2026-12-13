@@ -1,7 +1,10 @@
+using System;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
 
 namespace LastTrainGame.Editor
 {
@@ -10,6 +13,7 @@ namespace LastTrainGame.Editor
         public const string ShinigamiFolder = Art + "ShinigamiLow";
         public const string ShinigamiModelPath = ShinigamiFolder + "/ShinigamiLow.fbx";
         public const string ShinigamiAtlasPath = ShinigamiFolder + "/ShinigamiAtlas.png";
+        public const string ShinigamiControllerPath = "Assets/_Game/Animations/Shinigami.controller";
 
         private void AuthorHaunting(LastTrain game)
         {
@@ -19,8 +23,6 @@ namespace LastTrainGame.Editor
             var black = Mat("Gangway rubber", "#10121a", true);
             var rim = Mat("Gangway steel", "#56596a", true);
             var ivory = Mat("Gangway lights", "#ffe4bc", true);
-            // A single second car shares the live carriage meshes. Rotate the entire
-            // coupling at either exit so the open end always faces the player.
             var source = root.Find("Blender modular carriage") ?? procedural;
             var next = Object.Instantiate(source, passage, false);
             next.name = "Adjacent carriage";
@@ -118,13 +120,15 @@ namespace LastTrainGame.Editor
                         mr.sharedMaterial = bodyMat;
                 }
 
+                Animator animator = ConfigureShinigamiAnimator(visual);
+
                 Transform[] nodes = visual.GetComponentsInChildren<Transform>(true);
                 Transform head = nodes.FirstOrDefault(t => t.name == "Head");
-                Transform leftEye = nodes.FirstOrDefault(t => t.name == "LeftEye" || t.name == "LeftPupil");
-                Transform rightEye = nodes.FirstOrDefault(t => t.name == "RightEye" || t.name == "RightPupil");
+                Transform leftEye = nodes.FirstOrDefault(t => t.name == "LeftPupil" || t.name == "LeftEye");
+                Transform rightEye = nodes.FirstOrDefault(t => t.name == "RightPupil" || t.name == "RightEye");
 
                 var gaze = w.gameObject.AddComponent<ShinigamiGaze>();
-                gaze.Bind(head, leftEye, rightEye, mainBody, game.motor ? game.motor.transform : null, game.view, true, false);
+                gaze.Bind(head, leftEye, rightEye, mainBody, animator, game.motor ? game.motor.transform : null, game.view, true, true);
                 game.watcherGaze = gaze;
                 w.gameObject.SetActive(false);
                 return;
@@ -167,9 +171,76 @@ namespace LastTrainGame.Editor
                 crack.transform.localRotation = Quaternion.Euler(-22, 0, i % 2 == 0 ? 22 : -22);
             }
             var fallbackGaze = w.gameObject.AddComponent<ShinigamiGaze>();
-            fallbackGaze.Bind(face, leftGaze, rightGaze, null, game.motor ? game.motor.transform : null, game.view, true, true);
+            fallbackGaze.Bind(face, leftGaze, rightGaze, null, null, game.motor ? game.motor.transform : null, game.view, true, true);
             game.watcherGaze = fallbackGaze;
             w.gameObject.SetActive(false);
+        }
+
+        private static Animator ConfigureShinigamiAnimator(GameObject visual)
+        {
+            var clips = AssetDatabase.LoadAllAssetsAtPath(ShinigamiModelPath).OfType<AnimationClip>()
+                .Where(clip => !clip.name.StartsWith("__preview__", StringComparison.Ordinal)).ToArray();
+            AnimationClip idle = clips.FirstOrDefault(c => c.name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0) ?? clips.FirstOrDefault();
+            AnimationClip loom = clips.FirstOrDefault(c => c.name.IndexOf("Loom", StringComparison.OrdinalIgnoreCase) >= 0) ?? idle;
+            if (!idle) return visual.GetComponent<Animator>();
+
+            if (!AssetDatabase.IsValidFolder("Assets/_Game/Animations"))
+                AssetDatabase.CreateFolder("Assets/_Game", "Animations");
+
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ShinigamiControllerPath);
+            if (!controller) controller = AnimatorController.CreateAnimatorControllerAtPath(ShinigamiControllerPath);
+            if (!controller.parameters.Any(p => p.name == "Loom"))
+                controller.AddParameter("Loom", AnimatorControllerParameterType.Bool);
+
+            AnimatorControllerLayer[] layers = controller.layers;
+            AnimatorStateMachine machine = layers[0].stateMachine;
+            if (!machine)
+            {
+                machine = new AnimatorStateMachine { name = "Base Layer", hideFlags = HideFlags.HideInHierarchy };
+                AssetDatabase.AddObjectToAsset(machine, controller);
+                layers[0].stateMachine = machine;
+                controller.layers = layers;
+            }
+
+            if (machine.states.Length == 0)
+            {
+                var idleState = machine.AddState("Idle");
+                idleState.motion = idle;
+                idleState.speed = 0.85f;
+                machine.defaultState = idleState;
+
+                var loomState = machine.AddState("Loom");
+                loomState.motion = loom;
+                loomState.speed = 0.90f;
+
+                var toLoom = idleState.AddTransition(loomState);
+                toLoom.hasExitTime = false;
+                toLoom.duration = 0.25f;
+                toLoom.AddCondition(AnimatorConditionMode.If, 0, "Loom");
+
+                var back = loomState.AddTransition(idleState);
+                back.hasExitTime = false;
+                back.duration = 0.25f;
+                back.AddCondition(AnimatorConditionMode.IfNot, 0, "Loom");
+            }
+
+            foreach (ChildAnimatorState entry in machine.states)
+            {
+                if (entry.state.name == "Idle" || entry.state.name == "Freaky") { entry.state.motion = idle; entry.state.speed = 0.85f; }
+                else if (entry.state.name == "Loom") { entry.state.motion = loom; entry.state.speed = 0.90f; }
+                EditorUtility.SetDirty(entry.state);
+            }
+            EditorUtility.SetDirty(machine);
+            EditorUtility.SetDirty(controller);
+
+            Animator animator = visual.GetComponent<Animator>();
+            if (!animator) animator = visual.AddComponent<Animator>();
+            Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(ShinigamiModelPath).OfType<Avatar>().FirstOrDefault();
+            if (avatar) animator.avatar = avatar;
+            animator.applyRootMotion = false;
+            animator.runtimeAnimatorController = controller;
+            Debug.Log($"Shinigami Animator configured: avatarValid={animator.avatar && animator.avatar.isValid}, clips={string.Join(", ", clips.Select(c => c.name))}");
+            return animator;
         }
 
         private static void ConfigureShinigamiImport()
@@ -185,15 +256,19 @@ namespace LastTrainGame.Editor
             }
             if (AssetImporter.GetAtPath(ShinigamiModelPath) is ModelImporter importer)
             {
-                bool dirty = false;
-                if (!importer.importBlendShapes) { importer.importBlendShapes = true; dirty = true; }
-                if (importer.animationType != ModelImporterAnimationType.Generic)
+                ModelImporterClipAnimation[] definitions = importer.defaultClipAnimations;
+                foreach (var def in definitions)
                 {
-                    importer.animationType = ModelImporterAnimationType.Generic;
-                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                    dirty = true;
+                    bool isLoop = def.name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0;
+                    def.loopTime = isLoop;
+                    def.loopPose = isLoop;
                 }
-                if (dirty) importer.SaveAndReimport();
+                importer.importBlendShapes = true;
+                importer.importAnimation = true;
+                importer.animationType = ModelImporterAnimationType.Generic;
+                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                if (definitions.Length > 0) importer.clipAnimations = definitions;
+                importer.SaveAndReimport();
             }
         }
     }
