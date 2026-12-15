@@ -1,0 +1,92 @@
+{
+  "triangles": 14636,
+  "removed_triangles": 1630,
+  "tail_triangles": 2994,
+  "tail_topology": {
+    "open_edges": 0,
+    "overconnected_edges": 0,
+    "inconsistent_winding_edges": 0,
+    "degenerate_faces": 0
+  },
+  "atlas_tile_px": [
+    615,
+    754,
+    878,
+    957
+  ],
+  "tail_weights": {
+    "vertices": 1501,
+    "unweighted": 0,
+    "max_influences": 2,
+    "max_normalization_error": 2.9802322387695312e-08,
+    "head_only_vertices": 367,
+    "mixed_vertices": 1134,
+    "max_tail_weight": 0.46000000834465027
+  },
+  "tail_surface_components": 4,
+  "pose_checks": {
+    "Yuna_Idle": {
+      "frames": 73,
+      "min_vertex_to_body_m": 0.1106
+    },
+    "Yuna_Walk": {
+      "frames": 29,
+      "min_vertex_to_body_m": 0.1092
+    },
+    "Yuna_Inspect": {
+      "frames": 49,
+      "min_vertex_to_body_m": 0.1082
+    },
+    "Seated (Blender recreation)": {
+      "frames": 1,
+      "min_vertex_to_body_m": 0.0633
+    }
+  },
+  "fbx_round_trip": {
+    "triangles": 14636,
+    "bone_count": 21,
+    "bone_parents": {
+      "Hips": null,
+      "Chest": "Hips",
+      "Head": "Chest",
+      "Tail": "Head",
+      "Left_UpperArm": "Chest",
+      "Left_LowerArm": "Left_UpperArm",
+      "Left_Hand": "Left_LowerArm",
+      "Left_Fingers": "Left_Hand",
+      "Left_Thumb": "Left_Hand",
+      "Right_UpperArm": "Chest",
+      "Right_LowerArm": "Right_UpperArm",
+      "Right_Hand": "Right_LowerArm",
+      "Right_Fingers": "Right_Hand",
+      "Right_Thumb": "Right_Hand",
+      "PhoneGrip": "Right_Hand",
+      "Left_UpperLeg": "Hips",
+      "Left_LowerLeg": "Left_UpperLeg",
+      "Left_Foot": "Left_LowerLeg",
+      "Right_UpperLeg": "Hips",
+      "Right_LowerLeg": "Right_UpperLeg",
+      "Right_Foot": "Right_LowerLeg"
+    },
+    "materials": 1,
+    "uv_maps": 1,
+    "morphs": [
+      "Basis",
+      "Relief",
+      "Blink"
+    ],
+    "clips": [
+      "YunaRig|Yuna_Idle",
+      "YunaRig|Yuna_Inspect",
+      "YunaRig|Yuna_Walk"
+    ],
+    "max_animation_matrix_delta": 0.0,
+    "weights": {
+      "vertices": 7434,
+      "unweighted": 0,
+      "max_influences": 4,
+      "max_normalization_error": 3.91155481338501e-08
+    },
+    "atlas_pixels_changed_outside_tile": 0
+  }
+}

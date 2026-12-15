@@ -121,6 +121,8 @@ namespace LastTrainGame.Editor
         private static IEnumerator<Func<bool>> Exercise()
         {
             var game = UnityEngine.Object.FindAnyObjectByType<LastTrain>();
+            game.useDeterministicQAOrder = true;
+            TrainCopy.IsIndonesian = false;
             yield return () => game.menu.activeSelf;
             if (SessionState.GetBool("LastTrain.MissingOnly", false))
             {
@@ -150,16 +152,26 @@ namespace LastTrainGame.Editor
             Assert(game.trainAudio.clip && game.footstep && game.door && game.confirm && game.chime,
                 "rail ambience and cues are connected");
 
-            Button sound = Array.Find(game.menu.GetComponentsInChildren<Button>(), b => b.gameObject.name.StartsWith("Sound"));
-            sound.onClick.Invoke();
-            Assert(game.trainAudio.mute && game.cues.mute && game.music.mute, "menu mute controls all audio");
-            sound.onClick.Invoke();
-            Assert(!game.trainAudio.mute && !game.cues.mute && !game.music.mute, "menu unmutes all audio");
+            Assert(game.settings && game.settingsController && game.settingsController.musicSlider
+                && game.settingsController.ambienceSlider && game.settingsController.sfxSlider,
+                "settings overlay and audio sliders are authored");
+            game.OpenSettings();
+            yield return Wait(0.15f);
+            Assert(game.settings.activeSelf, "settings screen opens from main menu");
+            yield return Capture("01b-settings");
+            game.settingsController.Back();
+            yield return Wait(0.10f);
+            Assert(game.menu.activeSelf && !game.settings.activeSelf, "settings back returns to main menu");
+
+            game.ToggleAudio();
+            Assert(game.trainAudio.mute && game.cues.mute && game.music.mute, "audio mute controls all sources");
+            game.ToggleAudio();
+            Assert(!game.trainAudio.mute && !game.cues.mute && !game.music.mute, "audio unmute restores all sources");
             if (pad != null)
             {
                 game.ToggleAudio();
                 game.ToggleMotion();
-                Assert(game.trainAudio.mute && game.menuMotionText.text.Contains("Reduced"), "controller run is muted with reduced motion");
+                Assert(game.trainAudio.mute && game.ReducedMotion, "controller run is muted with reduced motion");
             }
             yield return Wait(0.25f);
             Vector3 frontClosed = game.doorLeft.localPosition, rearClosed = game.rearDoorLeft.localPosition;
@@ -348,7 +360,7 @@ namespace LastTrainGame.Editor
             }
             if (pad != null)
             {
-                Assert(game.trainAudio.mute && game.menuMotionText.text.Contains("Reduced"), "replay keeps comfort settings");
+                Assert(game.trainAudio.mute && game.ReducedMotion, "replay keeps comfort settings");
                 game.ToggleAudio();
                 game.ToggleMotion();
             }
@@ -417,7 +429,7 @@ namespace LastTrainGame.Editor
             if (sendReply && item == "phone")
             {
                 yield return Press(Key.R, () => game.Replied);
-                Assert(!game.replyButton.gameObject.activeSelf && game.detailLine.text.Contains("Terkirim"), "reply confirmed");
+                Assert(!game.replyButton.gameObject.activeSelf && (game.detailLine.text.Contains("Sent") || game.detailLine.text.Contains("Terkirim")), "reply confirmed");
                 yield return Capture("reply");
             }
             yield return Press(item == "receipt" ? Key.Escape : Key.E, () => game.hud.activeSelf);

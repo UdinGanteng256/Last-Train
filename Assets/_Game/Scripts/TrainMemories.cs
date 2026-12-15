@@ -14,6 +14,7 @@ namespace LastTrainGame
         public int InspectedCount => inspectedItems.Count;
         public bool Replied { get; private set; }
         public bool HandHoldingProp => state == ScreenState.Inspect && heldProp != null;
+        public bool IsExaminingPhone => state == ScreenState.Inspect && examined == seatPhone;
         public Transform HeldPropTransform => heldProp ? heldProp.transform : null;
         public Transform HandSocket => handSocket;
 
@@ -47,6 +48,7 @@ namespace LastTrainGame
 
         // Handheld inspection state
         private Transform handSocket;
+        private Transform rightLowerArm, rightHand, rightFingers, rightThumb;
         private GameObject heldProp;
         private Transform heldOriginParent;
         private Vector3 heldOriginPos, heldOriginScale;
@@ -63,24 +65,6 @@ namespace LastTrainGame
         private const string PrefEnding02 = "LastTrain.Ending.02";
         private const string PrefEnding03 = "LastTrain.Ending.03";
 
-        private static readonly string[] Reminders =
-        {
-            "Ibu selalu menyelipkan telur dadar di balik nasi.",
-            "Payungnya kecil. Kami malah tertawa sepanjang jalan.",
-            "Di jembatan itu, kami suka menebak warna langit besok.",
-            "Katanya mau tidur duluan. Tapi ada dua cangkir di meja.",
-            "Ibu menjahit lengan bajuku sambil aku masih memakainya.",
-            "Foto ini buram. Ibu tetap memasangnya di layar ponsel.",
-            "Belum sempat aku mengetuk, Ibu sudah membuka pintu."
-        };
-
-        private static readonly string[] DenialWhispers =
-        {
-            "Mungkin aku hanya terlalu lelah... terus saja maju.",
-            "Jangan dipikirkan. Sebentar lagi pasti sampai.",
-            "Kepalaku berat... abaikan saja dan terus melangkah."
-        };
-
         private void ResetMemories()
         {
             ReleaseHeldProp();
@@ -96,7 +80,8 @@ namespace LastTrainGame
             if (watcherGaze) watcherGaze.SetLoom(false);
             Wear = 0;
             if (patina) patina.SetActive(false);
-            handSocket = FindBone("PhoneGrip") ?? FindBone("Right_Hand");
+            rightLowerArm = rightHand = rightFingers = rightThumb = handSocket = null;
+            EnsureGripBones();
             RefreshEndingTracker();
         }
 
@@ -126,8 +111,8 @@ namespace LastTrainGame
             return item;
         }
 
-        private string ObjectName(GameObject item) => item == cupRow ? "coffee cups" :
-            item == seatPhone ? "phone" : item == coatProp ? "coat" : "receipt";
+        private string ObjectName(GameObject item) => item == cupRow ? TrainCopy.Get("item.cups") :
+            item == seatPhone ? TrainCopy.Get("item.phone") : item == coatProp ? TrainCopy.Get("item.coat") : TrainCopy.Get("item.receipt");
 
         private void Examine(GameObject item)
         {
@@ -139,28 +124,46 @@ namespace LastTrainGame
 
             detailLabel.text = ObjectName(item).ToUpperInvariant();
             detailLine.text = item == seatPhone ? (beatIndex == 6 ?
-                "Ibu    /    23:54\n\nKalau sudah dekat, kabari Ibu. Pintu belum dikunci." :
-                "Ibu    /    23:39\n\nIbu bungkuskan makan malam. Hangatkan sebentar, ya.") :
-                item == coatProp ? "Di saku mantelku ada kunci rumah.\n\nKenapa mantel ini sudah di sini?" :
-                item == cupRow ? "Empat kopi. Empat nama yang sama.\n\nYuna   /   19:00    20:00    21:00    22:00" :
-                receiptDuplicate && receiptDuplicate.activeSelf ? "No. 0417    /    23:36\n\nDua struk. Nomor dan waktunya sama. Aku hanya membeli satu." :
-                "No. 0417    /    23:36\n\nDua roti kacang merah. Satu untuk Ibu.";
+                TrainCopy.Get("inspect.phone.close") :
+                TrainCopy.Get("inspect.phone.dinner")) :
+                item == coatProp ? TrainCopy.Get("inspect.coat") :
+                item == cupRow ? TrainCopy.Get("inspect.cups") :
+                receiptDuplicate && receiptDuplicate.activeSelf ? TrainCopy.Get("inspect.receipt.duplicate") :
+                TrainCopy.Get("inspect.receipt.normal");
             replyButton.gameObject.SetActive(item == seatPhone && !Replied);
             if (item == seatPhone && Replied)
                 detailLine.text = IgnoredAnomalies > 0
-                    ? "Terkirim   /   Bu, aku pulang.\n\nKepalaku berat... tadi aku mengabaikan sesuatu di gerbong sebelumnya."
-                    : "Terkirim   /   Bu, aku pulang. Tunggu aku, ya.";
-            replyButton.GetComponentInChildren<Text>().text = (usingPad ? "X" : "R") + "    /    Balas: Bu, aku pulang.";
+                    ? TrainCopy.Get("inspect.phone.sent.guilty")
+                    : TrainCopy.Get("inspect.phone.sent.clean");
+            replyButton.GetComponentInChildren<Text>().text = (usingPad ? "X" : "R") + "    /    " + TrainCopy.Get("prompt.reply");
             PlayCue(confirm, .23f);
             SetScreen(ScreenState.Inspect);
-            closeDetail.GetComponentInChildren<Text>().text = usingPad ? "A    /    Back" : "E    /    Back";
+            closeDetail.GetComponentInChildren<Text>().text = (usingPad ? "A" : "E") + "    /    " + TrainCopy.Get("prompt.close");
             closeDetail.Select();
+        }
+
+        private void EnsureGripBones()
+        {
+            if (!rightLowerArm) rightLowerArm = FindBone("Right_LowerArm");
+            if (!rightHand) rightHand = FindBone("Right_Hand");
+            if (!rightFingers) rightFingers = FindBone("Right_Fingers");
+            if (!rightThumb) rightThumb = FindBone("Right_Thumb");
+            if (!handSocket) handSocket = FindBone("PhoneGrip") ?? rightHand;
+        }
+
+        private static void GetTruePalmBasis(Transform hand, out Vector3 palmNormal, out Vector3 handDir, out Vector3 thumbSide)
+        {
+            handDir = hand.up;
+            Vector3 rawPalm = -hand.right - hand.forward;
+            palmNormal = Vector3.ProjectOnPlane(rawPalm, handDir).normalized;
+            if (palmNormal.sqrMagnitude < 0.001f) palmNormal = -hand.right;
+            thumbSide = Vector3.Cross(palmNormal, handDir).normalized;
         }
 
         private void BeginHoldProp(GameObject item)
         {
             ReleaseHeldProp();
-            if (!handSocket) handSocket = FindBone("PhoneGrip") ?? FindBone("Right_Hand");
+            EnsureGripBones();
 
             // Pick a single realistic item for Yuna to hold in her right hand.
             GameObject target = item;
@@ -239,50 +242,93 @@ namespace LastTrainGame
             inspectHoldBlend = Mathf.MoveTowards(inspectHoldBlend, 1f, dt / blendSeconds);
             float ease = Mathf.SmoothStep(0f, 1f, inspectHoldBlend);
 
-            Vector3 handPos = handSocket
-                ? handSocket.position
-                : character.TransformPoint(-0.18f, 1.18f, 0.24f);
+            EnsureGripBones();
 
-            // Compute a clean, realistic handheld pose in Yuna's right palm.
+            (float forearmDrop, float supinate, float wristPitch, float fingerCurl, float thumbOppose, float thumbCurl) =
+                examined == seatPhone ? (2f, 6f, -10f, 28f, 36f, 18f) :
+                examined == cupRow    ? (4f, -14f, -10f, 46f, 38f, 18f) :
+                examined == coatProp  ? (28f, 22f, -58f, 20f, 24f, 12f) :
+                                        (2f, 10f, -8f, 30f, 40f, 20f);
+
+            Vector3 palmCenter, palmNormal, handDir, thumbSide;
+            if (rightLowerArm && rightHand && rightFingers && rightThumb)
+            {
+                if (Mathf.Abs(forearmDrop) > 0.01f)
+                    rightLowerArm.rotation = Quaternion.AngleAxis(forearmDrop * ease, character.right) * rightLowerArm.rotation;
+
+                Vector3 forearmDir = (rightHand.position - rightLowerArm.position).normalized;
+                if (forearmDir.sqrMagnitude > 0.001f && Mathf.Abs(supinate) > 0.01f)
+                    rightLowerArm.rotation = Quaternion.AngleAxis(-supinate * 0.45f * ease, forearmDir) * rightLowerArm.rotation;
+
+                GetTruePalmBasis(rightHand, out _, out Vector3 handDir0, out _);
+                if (Mathf.Abs(supinate) > 0.01f)
+                    rightHand.rotation = Quaternion.AngleAxis(-supinate * 0.55f * ease, handDir0) * rightHand.rotation;
+
+                GetTruePalmBasis(rightHand, out _, out _, out Vector3 thumbSide0);
+                if (Mathf.Abs(wristPitch) > 0.01f)
+                    rightHand.rotation = Quaternion.AngleAxis(wristPitch * ease, thumbSide0) * rightHand.rotation;
+
+                GetTruePalmBasis(rightHand, out palmNormal, out handDir, out thumbSide);
+
+                rightFingers.rotation = Quaternion.AngleAxis(-fingerCurl * ease, thumbSide) * rightFingers.rotation;
+                rightThumb.rotation = Quaternion.AngleAxis(thumbOppose * ease, handDir) * rightThumb.rotation;
+                rightThumb.rotation = Quaternion.AngleAxis(-thumbCurl * ease, thumbSide) * rightThumb.rotation;
+
+                palmCenter = Vector3.Lerp(rightHand.position, rightFingers.position, 0.65f);
+            }
+            else
+            {
+                palmCenter = handSocket ? handSocket.position : character.TransformPoint(0.10f, 1.24f, 0.24f);
+                handDir = (character.up * 0.88f - character.right * 0.42f + character.forward * 0.16f).normalized;
+                palmNormal = Vector3.ProjectOnPlane(-character.forward * 0.82f - character.right * 0.52f, handDir).normalized;
+                if (palmNormal.sqrMagnitude < 0.001f) palmNormal = -character.forward;
+                thumbSide = Vector3.Cross(palmNormal, handDir).normalized;
+            }
+
             Vector3 desiredPos;
             Quaternion desiredRot;
-            Vector3 desiredScale = heldOriginScale;
-
-            // Orient the front face (+Y) ~70° upright facing Yuna's eyes and angled toward the 3/4 camera
-            // on her left so her upright fingers cradle the back while both Yuna and the player read the item cleanly.
-            Vector3 itemNormal = (-character.forward * 0.58f + Vector3.up * 0.26f - character.right * 0.56f).normalized;
-            Vector3 itemTop = Vector3.ProjectOnPlane(Vector3.up, itemNormal).normalized;
-            if (itemTop.sqrMagnitude < 0.001f) itemTop = Vector3.up;
+            Vector3 desiredScale;
 
             if (examined == seatPhone)
             {
-                desiredPos = handPos + itemNormal * 0.020f + Vector3.up * 0.036f - character.right * 0.008f;
-                desiredRot = Quaternion.LookRotation(itemTop, itemNormal);
-                desiredScale = heldOriginScale * 0.78f;
+                Vector3 phoneNormal = (palmNormal * 0.90f + handDir * 0.16f - thumbSide * 0.34f).normalized;
+                Vector3 phoneTop = Vector3.ProjectOnPlane(handDir, phoneNormal).normalized;
+                if (phoneTop.sqrMagnitude < 0.001f) phoneTop = Vector3.up;
+                desiredPos = palmCenter + palmNormal * 0.045f + handDir * 0.036f - thumbSide * 0.008f;
+                desiredRot = Quaternion.LookRotation(phoneTop, phoneNormal);
+                desiredScale = new Vector3(0.068f, 0.010f, 0.140f);
                 if (phoneGlow)
                 {
-                    phoneGlow.transform.position = desiredPos + itemNormal * 0.07f;
+                    phoneGlow.transform.position = desiredPos + phoneNormal * 0.065f;
                     phoneGlow.intensity = 0.022f;
                 }
             }
             else if (examined == cupRow)
             {
-                desiredPos = handPos + character.forward * 0.020f + character.up * 0.028f - character.right * 0.008f;
-                desiredRot = Quaternion.LookRotation(character.forward, Vector3.up);
-                desiredScale = heldOriginScale * 0.92f;
+                Vector3 cupUp = (Vector3.up * 0.96f + palmNormal * 0.12f).normalized;
+                Vector3 cupFwd = Vector3.ProjectOnPlane(character.forward, cupUp).normalized;
+                if (cupFwd.sqrMagnitude < 0.001f) cupFwd = character.forward;
+                desiredPos = palmCenter + palmNormal * 0.049f + handDir * 0.022f + thumbSide * 0.004f;
+                desiredRot = Quaternion.LookRotation(cupFwd, cupUp);
+                desiredScale = heldOriginScale * 0.80f;
             }
             else if (examined == coatProp)
             {
-                desiredPos = handPos + character.forward * 0.045f - character.up * 0.028f - character.right * 0.018f;
-                desiredRot = Quaternion.LookRotation(itemTop, itemNormal);
-                desiredScale = heldOriginScale * 0.56f;
+                Vector3 coatUp = (character.up * 0.82f + character.forward * 0.44f - character.right * 0.24f).normalized;
+                Vector3 coatFwd = Vector3.ProjectOnPlane(handDir * 0.80f + character.forward * 0.40f, coatUp).normalized;
+                if (coatFwd.sqrMagnitude < 0.001f) coatFwd = Vector3.ProjectOnPlane(character.forward, coatUp).normalized;
+                desiredPos = palmCenter + palmNormal * 0.016f + coatUp * 0.041f + handDir * 0.028f + character.forward * 0.016f;
+                desiredRot = Quaternion.LookRotation(coatFwd, coatUp);
+                desiredScale = new Vector3(0.210f, 0.046f, 0.154f);
             }
             else
             {
-                // Portrait thermal receipt (mesh long axis is local X -> rotate +90° around Y) held upright in her hand.
-                desiredPos = handPos + itemNormal * 0.018f + Vector3.up * 0.044f - character.right * 0.006f;
-                desiredRot = Quaternion.LookRotation(itemTop, itemNormal) * Quaternion.Euler(0f, 90f, 0f);
-                desiredScale = heldOriginScale * 0.58f;
+                Vector3 slipNormal = (palmNormal * 0.90f + handDir * 0.18f - thumbSide * 0.34f).normalized;
+                Vector3 slipTop = Vector3.ProjectOnPlane(handDir, slipNormal).normalized;
+                if (slipTop.sqrMagnitude < 0.001f) slipTop = Vector3.up;
+                desiredPos = palmCenter + palmNormal * 0.044f + handDir * 0.054f + thumbSide * 0.002f;
+                desiredRot = Quaternion.LookRotation(slipTop, slipNormal) * Quaternion.Euler(0f, 90f, 0f);
+                desiredScale = new Vector3(0.116f, 0.0018f, 0.060f);
             }
 
             Vector3 originWorldPos = heldOriginParent ? heldOriginParent.TransformPoint(heldOriginPos) : heldOriginPos;
@@ -298,8 +344,8 @@ namespace LastTrainGame
             if (state != ScreenState.Inspect || examined != seatPhone || Replied) return;
             Replied = true;
             detailLine.text = IgnoredAnomalies > 0
-                ? "Terkirim   /   Bu, aku pulang.\n\nTapi kepalaku terlalu berat... tadi aku mengabaikan tanda-tanda di gerbong."
-                : "Terkirim   /   Bu, aku pulang. Tunggu aku, ya.\n\nIbu   /   Ibu tunggu di depan pintu.";
+                ? TrainCopy.Get("inspect.reply.sent.guilty")
+                : TrainCopy.Get("inspect.reply.sent.clean");
             replyButton.gameObject.SetActive(false);
             closeDetail.Select();
             PlayCue(chime, .23f);
@@ -324,18 +370,36 @@ namespace LastTrainGame
             float proximity = Mathf.InverseLerp(Beginning, 4.5f, motor.transform.position.z);
             float fracture = active ? (1 - settle) * (.40f + .60f * proximity) : 0;
 
-            // Deep looping (hunting Secret Ending 03) subtly corrodes even normal carriages.
+            // P0.1: Decouple global patina spoiler! Patina only fires on anomalies that explicitly own it
+            // (self / corrosion), deep Car 00 looping (LoopCount >= 3), or severe exhaustion bleed (IgnoredAnomalies >= 2).
             float loopWear = state == ScreenState.Ride && LoopCount >= 3
                 ? Mathf.Clamp01((LoopCount - 2) * 0.22f)
                 : 0f;
+            float anomalyWear = 0f;
+            if (active && (Current.enablePatina || IgnoredAnomalies >= 2))
+            {
+                if (Current.anomalyKind == "corrosion")
+                    anomalyWear = Mathf.SmoothStep(0f, 0.85f, Mathf.InverseLerp(-0.5f, 4.2f, motor.transform.position.z)) * (1f - settle);
+                else
+                    anomalyWear = fracture * (.25f + .16f * beatIndex + .10f * confusionLevel + .08f * IgnoredAnomalies);
+            }
 
-            Wear = Mathf.Clamp01(Mathf.Max(loopWear, fracture * (.25f + .16f * beatIndex + .10f * confusionLevel + .08f * IgnoredAnomalies)));
+            Wear = Mathf.Clamp01(Mathf.Max(loopWear, anomalyWear));
             if (patina.activeSelf != (Wear > .005f)) patina.SetActive(Wear > .005f);
             if (patina.activeSelf) patinaInstance.SetFloat("_Wear", Wear);
 
-            bool nearDeath = beatIndex == 6 && fracture > .42f;
-            if (watcher.gameObject.activeSelf != nearDeath) watcher.gameObject.SetActive(nearDeath);
-            if (nearDeath)
+            // A12 Window Watcher: Shinigami stands motionless outside the right glass tracking Yuna.
+            bool windowStare = active && Current.windowWatcher && settle < 0.75f;
+            bool nearDeath = active && Current.anomalyKind == "self" && fracture > .42f;
+            bool showWatcher = nearDeath || windowStare;
+            if (watcher.gameObject.activeSelf != showWatcher) watcher.gameObject.SetActive(showWatcher);
+            if (windowStare)
+            {
+                watcher.localPosition = new Vector3(2.15f, -0.05f, 2.60f);
+                watcher.localRotation = Quaternion.Euler(0, -90f, 0);
+                if (watcherGaze) watcherGaze.SetLoom(false);
+            }
+            else if (nearDeath)
             {
                 float lean = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.42f, .86f, fracture));
                 watcher.localPosition = new Vector3(Mathf.Lerp(-1.75f, -.84f, lean), 0, 6.49f);
@@ -343,11 +407,10 @@ namespace LastTrainGame
                 if (fracture > .72f && !seenThisVisit)
                 {
                     RegisterMeeting();
-                    // Secret Ending 03 only triggers when the player has looped deeply in the train.
                     if (Meetings >= 3 && LoopCount >= 4) { BeginLost(); return; }
                 }
             }
-            if (active && beatIndex == 6)
+            if (active && Current.anomalyKind == "self")
                 clockText.text = calmClues ? "23:42" : fracture > .72f ? "*(#$%" : fracture > .54f ? "0#:!8" : "--:--";
             else if (state == ScreenState.Ride && !Current.isAnomaly && LoopCount >= 3)
                 clockText.text = LoopCount >= 5 ? "*(#$%" : "00:00";
@@ -361,7 +424,7 @@ namespace LastTrainGame
             depotWall.SetActive(false);
             gangway.gameObject.SetActive(true);
             memoryImage.texture = memories[beatIndex];
-            memoryLine.text = Reminders[beatIndex];
+            memoryLine.text = TrainCopy.Get($"memory.{beatIndex + 1}");
             memoryFrame.alpha = 0;
             watcher.gameObject.SetActive(false);
             memoryFrame.gameObject.SetActive(transitionAdvance && !transitionIgnored);
@@ -421,7 +484,7 @@ namespace LastTrainGame
             music.loop = false;
             music.volume = 0;
             music.Play();
-            memoryLine.text = "“Bu, aku pulang.”";
+            memoryLine.text = TrainCopy.Get("memory.homeLine");
         }
 
         private void UpdateAlternate(float dt)
@@ -430,13 +493,13 @@ namespace LastTrainGame
             float t = endingElapsed;
             if (Outcome == Finale.Home)
             {
-                music.volume = .34f * Mathf.SmoothStep(0, 1, t / 2) * Mathf.Clamp01((11 - t) / 2);
+                music.volume = .34f * MusicVolumeScale * Mathf.SmoothStep(0, 1, t / 2) * Mathf.Clamp01((11 - t) / 2);
                 fade.alpha = t < 2 ? Mathf.SmoothStep(0, 1, (t - 1.25f) / .75f) :
                     t < 9 ? 1 - Mathf.SmoothStep(0, 1, (t - 2) / 1.1f) : Mathf.SmoothStep(0, 1, (t - 9) / 2);
                 if (t >= 2)
                 {
                     memoryImage.texture = reunion;
-                    memoryLine.text = t < 6 ? "“Selamat pulang, Yuna.”" : "Untuk pertama kalinya minggu itu, kami makan malam bersama.";
+                    memoryLine.text = t < 6 ? TrainCopy.Get("memory.welcome") : TrainCopy.Get("memory.dinner");
                 }
                 if (t >= 11) { music.Stop(); FinishTerminal(); }
                 return;
@@ -480,8 +543,8 @@ namespace LastTrainGame
             var cameraPoint = new Vector3(-.28f, 1.43f, reducedMotion ? -4 : Mathf.Lerp(-4, -1.8f, (t - 2.6f) / 7.5f));
             view.transform.SetPositionAndRotation(cameraPoint, Quaternion.LookRotation(new Vector3(.35f, .9f, 5) - cameraPoint));
             string secretCopy = t < 6.0f
-                ? "Pukul 00:00. Kereta terakhir tak pernah berhenti di stasiun."
-                : "Yuna melangkah melewati batas waktu—hilang bersama Penjaga Gerbong.";
+                ? TrainCopy.Get("ending.secret.line1")
+                : TrainCopy.Get("ending.secret.line2");
             SetEndingLine(secretCopy, Mathf.Clamp01((t - 3.0f) * 2));
             if (t >= 10.7f) FinishTerminal();
         }
@@ -489,12 +552,12 @@ namespace LastTrainGame
         private void TravelCamera()
         {
             float sign = transitionFront ? 1 : -1;
-            float push = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / 2.1f));
-            SetDoorOpen(transitionFront, Mathf.SmoothStep(0, 1, elapsed / .78f));
+            float push = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / 1.75f));
+            SetDoorOpen(transitionFront, Mathf.SmoothStep(0, 1, elapsed / .65f));
             Vector3 aim = new Vector3(0, 1.19f, sign * 12f);
             Vector3 approach = new Vector3(-.37f, 1.68f, sign * 5.52f);
             Vector3 far = new Vector3(-.06f, 1.36f, sign * (transitionAdvance ? 9.82f : 7.38f));
-            float pivot = Mathf.SmoothStep(0, 1, elapsed / .62f);
+            float pivot = Mathf.SmoothStep(0, 1, elapsed / .52f);
             Vector3 pos = Vector3.Lerp(crossingOrigin, Vector3.Lerp(approach, far, reducedMotion ? .58f : push), pivot);
             view.transform.SetPositionAndRotation(pos, Quaternion.Slerp(crossingRotation, Quaternion.LookRotation(aim - pos), pivot));
         }
@@ -503,10 +566,13 @@ namespace LastTrainGame
         {
             elapsed += dt;
             TravelCamera();
-            if (elapsed >= 2.24f && memoryFrame.alpha == 0) PlayCue(chime, .19f);
-            memoryFrame.alpha = Mathf.SmoothStep(0, 1, (elapsed - 2.24f) / .62f);
-            if (skip && elapsed >= 3.52f) skipMemory = true;
-            if (elapsed < 6.75f && !skipMemory) return;
+            float memoryAt = useDeterministicQAOrder ? 2.24f : 1.65f;
+            float skipAt = useDeterministicQAOrder ? 3.52f : (PlayerPrefs.GetInt(PrefRunsCompleted, 0) > 0 ? 1.95f : 2.35f);
+            float autoAt = useDeterministicQAOrder ? 6.75f : 5.20f;
+            if (elapsed >= memoryAt && memoryFrame.alpha == 0) PlayCue(chime, .19f);
+            memoryFrame.alpha = Mathf.SmoothStep(0, 1, (elapsed - memoryAt) / .55f);
+            if (skip && elapsed >= skipAt) skipMemory = true;
+            if (elapsed < autoAt && !skipMemory) return;
 
             // Swap the carriage only behind the fully visible memory.
             transitionPayload = true;
@@ -529,8 +595,9 @@ namespace LastTrainGame
             }
             else
             {
-                // Happy Ending (Medium): listened to every suspicion AND replied to Ibu.
-                if (Replied && IgnoredAnomalies == 0) BeginHome();
+                // Happy Ending: answered Ibu and stayed lucid (1-mistake grace in normal play; strict 0 in QA).
+                int maxAllowed = useDeterministicQAOrder ? 0 : 1;
+                if (Replied && IgnoredAnomalies <= maxAllowed) BeginHome();
                 else { Outcome = Finale.Exhausted; BeginTerminal(); }
                 fade.alpha = 0;
             }

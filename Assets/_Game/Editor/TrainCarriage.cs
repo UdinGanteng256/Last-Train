@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace LastTrainGame.Editor
@@ -144,6 +145,20 @@ namespace LastTrainGame.Editor
             carriage.transform.SetParent(root, false);
             carriage.name = "Blender modular carriage";
             foreach (Renderer visual in procedural.GetComponentsInChildren<Renderer>()) visual.enabled = false;
+            foreach (Collider col in procedural.GetComponentsInChildren<Collider>())
+            {
+                if (col.name == "Seat collision") col.enabled = false;
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // Match Carriage.fbx continuous 6-bay benches (|X| >= 0.755, Z in [-5.33, 5.33]) with zero mid-bay gaps.
+                Box(procedural, "Carriage seat collision", new Vector3(side * 1.09f, 0.56f, 0f), new Vector3(0.71f, 1.12f, 10.68f), null, true);
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    Box(procedural, "Vestibule pilaster collision", new Vector3(side * 1.235f, 1.18f, end * 5.45f), new Vector3(0.43f, 2.36f, 0.52f), null, true);
+                    Box(procedural, "Vestibule pole collision", new Vector3(side * 0.88f, 1.18f, end * 6.15f), new Vector3(0.11f, 2.36f, 0.11f), null, true);
+                }
+            }
             Renderer[] renderers = carriage.GetComponentsInChildren<Renderer>();
             Bounds modelBounds = renderers[0].bounds;
             foreach (Renderer renderer in renderers) modelBounds.Encapsulate(renderer.bounds);
@@ -301,7 +316,20 @@ namespace LastTrainGame.Editor
         private void AuthorLighting(LastTrain game)
         {
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = ColorOf("#a4a8c5");
+            RenderSettings.ambientLight = ColorOf("#858daa");
+            game.atmosphere.fluorescentPools = new Light[2];
+            // Two short-range pools share the four-light mobile budget with sweep and phone.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var pool = Child(root, "Fluorescent bounce " + side, new Vector3(0f, 2.31f, side * 3.15f))
+                    .gameObject.AddComponent<Light>();
+                game.atmosphere.fluorescentPools[side < 0 ? 0 : 1] = pool;
+                pool.type = LightType.Point;
+                pool.color = ColorOf("#ffebd3");
+                pool.range = 3.95f;
+                pool.intensity = 1.35f;
+                pool.shadows = LightShadows.None;
+            }
             var light = new GameObject("Carriage wash").AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.55f;
@@ -321,6 +349,10 @@ namespace LastTrainGame.Editor
             game.view.farClipPlane = 65;
             game.view.allowHDR = false;
             game.view.allowMSAA = false;
+            var cameraData = game.view.GetUniversalAdditionalCameraData();
+            cameraData.requiresColorTexture = false;
+            cameraData.requiresDepthTexture = false;
+            cameraData.renderPostProcessing = false;
             camera.AddComponent<AudioListener>();
         }
 
@@ -459,6 +491,8 @@ namespace LastTrainGame.Editor
                     Box(poster, "Route bar", new Vector3(0f, 0.012f, -0.012f), new Vector3(0.80f, 0.014f, 0.004f), bay == 1 ? routeLine : posterAccent);
                     for (int dot = -2; dot <= 2; dot++)
                         Box(poster, "Stop node", new Vector3(dot * 0.18f, 0.012f, -0.014f), new Vector3(0.024f, 0.024f, 0.004f), strapRing);
+                    foreach (Transform part in poster)
+                        GameObjectUtility.SetStaticEditorFlags(part.gameObject, StaticEditorFlags.BatchingStatic);
                 }
             }
             atmosphere.handStraps = strapList.ToArray();
@@ -470,15 +504,13 @@ namespace LastTrainGame.Editor
             // 3. Real 3D Passing Night City outside both windows (catenary poles, mid buildings, far skyline)
             Author3DCity(atmosphere);
 
-            // 4. Cyberpunk 3D spatial fragmentation glitch shards + RGB chromatic clock/sign ghosts
-            AuthorCyberpunkGlitch(atmosphere);
-
-            // 5. Soft passing warm city streetlight sweep outside windows (non-strobing)
+            // 4. Soft passing warm city streetlight sweep outside windows (non-strobing)
             Light sweep = Child(root, "City night sweep", new Vector3(1.85f, 1.55f, 8f)).gameObject.AddComponent<Light>();
             sweep.type = LightType.Point;
             sweep.color = ColorOf("#ffbe76");
-            sweep.range = 8.5f;
+            sweep.range = 5.4f;
             sweep.intensity = 0f;
+            sweep.enabled = false;
             sweep.shadows = LightShadows.None;
             atmosphere.citySweepLight = sweep;
 
@@ -536,14 +568,12 @@ namespace LastTrainGame.Editor
             Material bldgMid = Mat("City building mid", "#1b2338", true);
             Material bldgFar = Mat("City skyline far", "#0f1524", true);
             Material winWarm = Mat("City window warm", "#f0c98d", true);
-            Material winCool = Mat("City window cool", "#9ec0eb", true);
             Material neonCyan = Mat("City neon cyan", "#7aa6d9", true);
-            Material neonPink = Mat("City neon magenta", "#b692c8", true);
             Material beaconRed = Mat("City beacon red", "#d65a6a", true);
 
             // Static elevated viaduct parapet wall along both sides outside the train
             for (int side = -1; side <= 1; side += 2)
-                Box(cityRoot, "Viaduct parapet " + side, new Vector3(side * 2.55f, 0.15f, 0f), new Vector3(0.28f, 1.35f, 58f), concrete);
+                Box(cityRoot, "Viaduct parapet " + side, new Vector3(side * 2.55f, 0.15f, 0f), new Vector3(0.28f, 1.35f, 58f), concrete).isStatic = true;
 
             // Near layer: steel catenary power poles zipping past right outside the windows
             var nearList = new List<Transform>();
@@ -576,16 +606,6 @@ namespace LastTrainGame.Editor
                     float w = 3.2f + (i % 2) * 1.1f;
                     Transform bldg = Child(cityRoot, $"CityBlock_{side}_{i}", new Vector3(side * xDist, 0f, z));
                     Box(bldg, "Tower", new Vector3(0f, h * 0.5f - 2.6f, 0f), new Vector3(w, h, d), (i % 2 == 0) ? bldgDark : bldgMid);
-                    // Emissive window strips facing the train
-                    float faceX = -side * (w * 0.5f + 0.03f);
-                    int floors = Mathf.Min(5, Mathf.FloorToInt(h / 2.2f));
-                    for (int f = 0; f < floors; f++)
-                    {
-                        if ((i + f) % 3 == 2) continue;
-                        float wy = 0.6f + f * 1.65f;
-                        Material wMat = (f == 0 && i % 4 == 0) ? neonCyan : ((f == 1 && i % 5 == 0) ? neonPink : ((i + f) % 2 == 0 ? winWarm : winCool));
-                        Box(bldg, "WinRow " + f, new Vector3(faceX, wy, 0f), new Vector3(0.04f, 0.34f, d * 0.72f), wMat);
-                    }
                     // Rooftop aviation beacon on tall buildings
                     if (h > 12f)
                         Box(bldg, "Beacon", new Vector3(0f, h - 2.45f, 0f), new Vector3(0.22f, 0.22f, 0.22f), beaconRed);
@@ -610,19 +630,6 @@ namespace LastTrainGame.Editor
                 }
             }
             atmosphere.cityFarTowers = farList.ToArray();
-        }
-
-        private void AuthorCyberpunkGlitch(TrainAtmosphere atmosphere)
-        {
-            // 3D horizontal-slice tearing & chromatic scanlines now run directly on the carriage
-            // geometry in CarriagePatina.shader using the game's midnight-lavender/amber palette.
-            atmosphere.glitchSlices = Array.Empty<Transform>();
-
-            // Palette-matched chromatic split ghost signs behind the digital clock and front EXIT/OVERTIME sign
-            atmosphere.clockGhostCyan = WorldSign("00:00", new Vector3(0f, 2.31f, 6.710f), 0.16f, "#89b4ff");
-            atmosphere.clockGhostMagenta = WorldSign("00:00", new Vector3(0f, 2.31f, 6.709f), 0.16f, "#e2b494");
-            atmosphere.signGhostCyan = WorldSign("EXIT", new Vector3(0f, 1.89f, 6.808f), 0.062f, "#89b4ff");
-            atmosphere.signGhostMagenta = WorldSign("EXIT", new Vector3(0f, 1.89f, 6.807f), 0.062f, "#e2b494");
         }
 
         private UnityEngine.UI.Text WorldSign(string message, Vector3 pos, float height, string color)
@@ -675,9 +682,35 @@ namespace LastTrainGame.Editor
         private Material Mat(string name, string hex, bool unlit = false)
         {
             if (materials.TryGetValue(name, out var existing)) return existing;
-            var material = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit"))
-                { color = ColorOf(hex) };
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.19f);
+            bool facade = name is "City building dark" or "City building mid" or "City skyline far";
+            string shader = facade ? "Last Train/Moving Windows" :
+                unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit";
+            var material = new Material(Shader.Find(shader)) { enableInstancing = true };
+            if (facade)
+            {
+                // Windows share the tower draw and stay fixed to its local coordinates as it wraps.
+                material.EnableKeyword("_CITY_FACADE");
+                material.SetColor("_SkyTint", ColorOf(hex));
+                material.SetFloat("_Far", name == "City skyline far" ? 1f : 0f);
+            }
+            else material.color = ColorOf(hex);
+            if (!unlit)
+            {
+                (float metallic, float smoothness) = name switch
+                {
+                    "Carriage Chrome" => (.76f, .82f),
+                    "Brushed steel" or "Carriage Steel" or "Carriage Rack" => (.52f, .48f),
+                    "Steel mullions" or "Carriage DoorFrame" or "Carriage LampHousing" => (.32f, .38f),
+                    "Carriage Floor" or "Aisle linoleum" => (0f, .56f),
+                    "Carriage Runner" => (0f, .42f),
+                    "Carriage SeatCushion" or "Lavender upholstery" or "Hand strap band" => (0f, .12f),
+                    "Carriage SeatShell" or "Carriage SeatWelt" or "Hand strap ring" => (0f, .36f),
+                    "Carriage WallUpper" or "Carriage WallLower" or "Enamel panels" => (.08f, .32f),
+                    _ => (0f, .19f)
+                };
+                material.SetFloat("_Metallic", metallic);
+                material.SetFloat("_Smoothness", smoothness);
+            }
             materials[name] = MaterialAsset(material, name);
             return materials[name];
         }

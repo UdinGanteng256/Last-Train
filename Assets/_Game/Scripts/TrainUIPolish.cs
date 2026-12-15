@@ -84,15 +84,17 @@ namespace LastTrainGame
                     inspectCardGroup.alpha = ease;
                     inspectCardRect.anchoredPosition = inspectRestPos + new Vector2((1f - ease) * 26f, 0f);
 
-                    bool isPhone = journey.detailLabel && journey.detailLabel.text == "PHONE";
+                    bool isPhone = journey.IsExaminingPhone;
                     if (phoneStatusStrip && phoneStatusStrip.activeSelf != isPhone)
                         phoneStatusStrip.SetActive(isPhone);
                     if (isPhone && phoneStatusText)
                     {
                         string clock = journey.clockText ? journey.clockText.text : "23:54";
-                        phoneStatusText.text = journey.Replied
-                            ? $"{clock}   ·   Terkirim   ·   4%"
-                            : $"{clock}   ·   Tidak ada layanan   ·   4%";
+                        bool id = journey.LanguageIndex == 1;
+                        string status = journey.Replied
+                            ? (id ? "Terkirim" : "Delivered")
+                            : (id ? "Tidak ada layanan" : "No service");
+                        phoneStatusText.text = $"{clock}   ·   {status}   ·   4%";
                     }
                 }
             }
@@ -107,7 +109,8 @@ namespace LastTrainGame
                     int idx = Mathf.Clamp(journey.BeatIndex, 0, journey.Beats.Length - 1);
                     string car = journey.LoopCount >= 3 ? "00" : journey.Beats[idx].carLabel;
                     string clock = journey.clockText ? journey.clockText.text : journey.Beats[idx].clockStart;
-                    hudCarText.text = $"GERBONG {car}   /   {clock}";
+                    string prefix = journey.LanguageIndex == 1 ? "GERBONG" : "CAR";
+                    hudCarText.text = $"{prefix} {car}   /   {clock}";
                 }
             }
 

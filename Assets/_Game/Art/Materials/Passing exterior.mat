@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Far: 0
     - _Fracture: 0
     - _Travel: 0
     m_Colors:

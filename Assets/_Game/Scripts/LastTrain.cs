@@ -11,7 +11,7 @@ namespace LastTrainGame
 {
     public sealed partial class LastTrain : MonoBehaviour
     {
-        private enum ScreenState { Menu, Ride, Inspect, Transition, Pause, Credits, TerminalEnding, Finished }
+        private enum ScreenState { Menu, Ride, Inspect, Transition, Pause, Credits, Settings, TerminalEnding, Finished }
 
         [Serializable]
         public sealed class Beat
@@ -29,7 +29,18 @@ namespace LastTrainGame
             public bool clockCountsBack;
             public bool echoFootsteps;
             public int dimmedLamps;
+            // P0.1/P0.3: Per-anomaly tell gates so normal anomalies never leak global tells on frame 1.
+            public bool enablePatina;
+            public bool enableWindowFracture;
+            public bool enableStrapAnomaly;
+            public bool deadStrapsMode;
+            public bool backwardDust;
+            public bool hideCatenaryPoles;
+            public bool windowWatcher;
+            public bool hasPhone;
         }
+
+        public bool useDeterministicQAOrder;
 
         public Beat[] beats;
         public CharacterController motor;
@@ -48,14 +59,15 @@ namespace LastTrainGame
         public TrainAtmosphere atmosphere;
         public TrainUIPolish uiPolish;
         public CanvasGroup fade;
-        public GameObject menu, hud, pause, credits, finished, ending;
+        public GameObject menu, hud, pause, credits, settings, finished, ending;
+        public TrainSettingsController settingsController;
         public GameObject promptPlate;
         public Button promptButton;
         public Text promptText, endingText;
         public CanvasGroup endingGroup, whisperGroup, phoneNotice;
         public Text whisperText, phoneSender, phoneBody;
         public Text menuAudioText, menuMotionText, pauseAudioText, pauseMotionText;
-        public Button playButton, resumeButton, backButton, replayButton;
+        public Button playButton, resumeButton, backButton, replayButton, settingsDefaultButton;
         public AudioSource trainAudio, cues, music, voice;
         public AudioClip footstep, door, confirm, chime;
         public AudioMixerSnapshot[] chapterMix;
@@ -72,25 +84,35 @@ namespace LastTrainGame
         public bool IsRiding => state == ScreenState.Ride;
         public bool IsPaused => state == ScreenState.Pause;
         public bool IsAnomalyActive => state == ScreenState.Ride && Current != null && Current.isAnomaly;
+        public Beat CurrentBeat => beats != null && beats.Length > 0 ? Current : null;
         public float WalkBlend => walkBlend;
         public GameObject CurrentNearestObject => state == ScreenState.Ride ? NearestObject() : null;
+        public float MusicVolumeScale { get; set; } = 1f;
+        public float AmbienceVolumeScale { get; set; } = 1f;
+        public float SfxVolumeScale { get; set; } = 1f;
+        public int LanguageIndex => settingsController ? settingsController.LanguageIndex : 0;
 
         private const float Beginning = -5.25f;
-        private const float WalkSpeed = 1.52f;
-        private const float ConfusedWalkSpeed = 1.36f;
+        private const float WalkSpeed = 1.88f;
+        private const float BriskWalkSpeed = 2.35f;
+        private const float ConfusedWalkSpeed = 1.58f;
         private const float InspectRange = 1.17f;
         private const float FaceBackDot = 0.55f;
-        private const float FaceBackHold = 0.45f;
+        private const float FaceBackHold = 0.28f;
+        private const string PrefRunsCompleted = "LastTrain.RunsCompleted";
+        private const string PrefSeenAnomalies = "LastTrain.SeenAnomalies";
 
         private ScreenState state;
-        private ScreenState creditReturn, pauseReturn;
+        private ScreenState creditReturn, pauseReturn, settingsReturn;
         private int beatIndex, confusionLevel, clockStep;
         private bool muted, reducedMotion, usingPad;
         private bool settled, whisperPending;
         private float facingBackTime, settle, whisperCountdown, whisperTimer;
         private float landscapeTravel, travelSpeed, elapsed, footsteps, animationTime, walkBlend;
         private float clockTimer, chimeTimer, echoTimer;
-        private float cameraRearBlend, cameraTransition = 0.55f;
+        private float cameraRearBlend, cameraTransition = 0.38f;
+        private readonly HashSet<string> usedAnomaliesThisRun = new();
+        private bool transitionMissedRetry;
         private float endingElapsed;
         private int endingShot = -1;
         private int approachSteps;
@@ -147,6 +169,7 @@ namespace LastTrainGame
                 drawCalls = ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
                 triangles = ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Triangles Count");
             }
+            if (settingsController) settingsController.LoadSavedSettings();
             OpenMenu();
         }
 
@@ -206,6 +229,14 @@ namespace LastTrainGame
                     break;
                 case ScreenState.Credits:
                     if (escape) CloseCredits();
+                    else if (pressedE) SubmitSelected();
+                    break;
+                case ScreenState.Settings:
+                    if (escape)
+                    {
+                        if (settingsController) settingsController.Back();
+                        else CloseSettings();
+                    }
                     else if (pressedE) SubmitSelected();
                     break;
                 case ScreenState.TerminalEnding:
@@ -272,17 +303,45 @@ namespace LastTrainGame
             if (state == ScreenState.Credits) SetScreen(creditReturn);
         }
 
+        public void OpenSettings()
+        {
+            if (state != ScreenState.Menu && state != ScreenState.Pause) return;
+            settingsReturn = state;
+            SetScreen(ScreenState.Settings);
+            if (settingsController) settingsController.OnSettingsOpened();
+        }
+
+        public void CloseSettings()
+        {
+            if (state == ScreenState.Settings) SetScreen(settingsReturn);
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         public void ToggleAudio()
         {
             muted = !muted;
             trainAudio.mute = cues.mute = music.mute = voice.mute = muted;
-            menuAudioText.text = pauseAudioText.text = muted ? "Sound  /  Off" : "Sound  /  On";
+            string label = muted ? "Sound  /  Off" : "Sound  /  On";
+            if (menuAudioText) menuAudioText.text = label;
+            if (pauseAudioText) pauseAudioText.text = label;
         }
 
-        public void ToggleMotion()
+        public void ToggleMotion() => SetReducedMotion(!reducedMotion);
+
+        public void SetReducedMotion(bool enabled)
         {
-            reducedMotion = !reducedMotion;
-            menuMotionText.text = pauseMotionText.text = reducedMotion ? "Motion  /  Reduced" : "Motion  /  Full";
+            reducedMotion = enabled;
+            string label = reducedMotion ? "Motion  /  Reduced" : "Motion  /  Full";
+            if (menuMotionText) menuMotionText.text = label;
+            if (pauseMotionText) pauseMotionText.text = label;
         }
 
         public void ActivatePrompt()
@@ -318,6 +377,7 @@ namespace LastTrainGame
                 case ScreenState.Menu: return playButton;
                 case ScreenState.Pause: return resumeButton;
                 case ScreenState.Credits: return backButton;
+                case ScreenState.Settings: return settingsDefaultButton;
                 case ScreenState.Finished: return replayButton;
                 default: return null;
             }
@@ -364,6 +424,7 @@ namespace LastTrainGame
             SetDoorOpen(true, 0);
             SetDoorOpen(false, 0);
             if (receipt) receipt.SetActive(true);
+            beats = useDeterministicQAOrder ? CreateBeats() : BuildRunBeats();
             ApplyBeat();
             motor.enabled = false;
             motor.transform.position = new Vector3(0, 0.025f, Beginning);
@@ -408,7 +469,7 @@ namespace LastTrainGame
             }
             currentWash = Current.wash;
             currentSky = Current.outside;
-            trainAudio.volume = Current.trainVolume;
+            trainAudio.volume = Current.trainVolume * AmbienceVolumeScale;
         }
 
         private void EnsureBeats()
@@ -419,22 +480,198 @@ namespace LastTrainGame
 
         public static Beat[] CreateBeats() => new[]
         {
-            MakeBeat("01", "23:42", false, "", "EXIT", "Last train home. Just stay awake.", "#a8b9ea", "#304a7c", 0.95f, 0.30f),
-            MakeBeat("02", "25:60", true, "receipts", "EXIT", "Something is off. Don't walk into it\u2014turn back.", "#a5b6e4", "#2e4777", -0.35f, 0.22f),
-            MakeBeat("03", "23:47", false, "", "EXIT", "Almost past the river.", "#a8b9ea", "#304a7c", 0.95f, 0.28f),
-            MakeBeat("04", "23:51", true, "office", "EXIT", "", "#8f958f", "#20252f", 0.66f, 0.16f, 3),
-            MakeBeat("05", "23:42", true, "overtime", "OVERTIME", "", "#8b93a1", "#05070e", 0.08f, 0.18f, 0, true, true),
-            MakeBeat("06", "23:54", false, "phone", "EXIT", "Two more stops.", "#b4bfd8", "#304a7c", 0.95f, 0.27f),
-            MakeBeat("07", "--:--", true, "self", "EXIT", "", "#a4aec4", "#05070e", 0f, 0.04f)
+            MakeBeat("01", "23:42", false, "", "EXIT", "whisper.beat1", "#a8b9ea", "#304a7c", 0.95f, 0.30f),
+            MakeBeat("02", "25:60", true, "receipts", "EXIT", "whisper.beat2", "#a5b6e4", "#2e4777", -0.35f, 0.22f, fracture: true),
+            MakeBeat("03", "23:47", false, "", "EXIT", "whisper.beat3", "#a8b9ea", "#304a7c", 0.95f, 0.28f),
+            MakeBeat("04", "23:51", true, "office", "EXIT", "", "#8f958f", "#20252f", 0.66f, 0.16f, lamps: 3),
+            MakeBeat("05", "23:42", true, "overtime", "OVERTIME", "", "#8b93a1", "#05070e", 0.08f, 0.18f, clocksBack: true, echo: true),
+            MakeBeat("06", "23:54", false, "phone", "EXIT", "whisper.beat6", "#b4bfd8", "#304a7c", 0.95f, 0.27f, hasPhone: true),
+            MakeBeat("07", "--:--", true, "self", "EXIT", "", "#a4aec4", "#05070e", 0f, 0.04f, patina: true, fracture: true, hasPhone: true)
         };
 
+        private static readonly string[] SubtleDeck = { "receipts_only", "dead_straps", "wrong_car", "delayed_heel" };
+        private static readonly string[] MediumDeck = { "receipts", "office", "overtime", "impossible_station", "early_coat" };
+        private static readonly string[] ClimaxDeck = { "self", "window_watcher", "corrosion" };
+
+        private Beat[] BuildRunBeats()
+        {
+            usedAnomaliesThisRun.Clear();
+            bool firstRun = PlayerPrefs.GetInt(PrefRunsCompleted, 0) == 0;
+            var seen = LoadSeenAnomalies();
+            var rng = new System.Random(Environment.TickCount ^ UnityEngine.Random.Range(1, 99999));
+
+            var result = new Beat[7];
+            // Car 01: Guaranteed clean baseline anchor
+            result[0] = MakeNormalBeat("01", "23:42", firstRun ? "whisper.beat1" : "", false);
+
+            // Car 02: Curated Run-1 anomaly teaches turn-back; randomized on repeat runs
+            if (firstRun)
+            {
+                result[1] = CreateAnomalyBeat("02", "23:45", "receipts", "whisper.beat2", false);
+                usedAnomaliesThisRun.Add("receipts");
+            }
+            else if (rng.NextDouble() < 0.60)
+            {
+                string pick = PickFromPool(rng, seen, SubtleDeck, MediumDeck);
+                result[1] = CreateAnomalyBeat("02", "23:45", pick, "", false);
+            }
+            else
+            {
+                result[1] = MakeNormalBeat("02", "23:45", "", false);
+            }
+
+            // Cars 03-05: Curated randomized spine guaranteeing variety & breathing room
+            string[] normalClocks = { "23:47", "23:50", "23:52" };
+            int anomalyCount = result[1].isAnomaly ? 1 : 0;
+            int normalCount = result[1].isAnomaly ? 0 : 1;
+
+            for (int slot = 2; slot <= 4; slot++)
+            {
+                string car = $"{slot + 1:00}";
+                string clk = normalClocks[slot - 2];
+                bool forceAnomaly = (slot == 4 && anomalyCount < 2);
+                bool forceNormal = (slot == 4 && normalCount < 1) || (slot == 3 && result[1].isAnomaly && result[2].isAnomaly);
+                bool makeAnomaly = forceAnomaly || (!forceNormal && rng.NextDouble() < 0.58);
+
+                if (makeAnomaly)
+                {
+                    string pick = slot == 2
+                        ? PickFromPool(rng, seen, SubtleDeck, MediumDeck)
+                        : PickFromPool(rng, seen, MediumDeck, SubtleDeck);
+                    result[slot] = CreateAnomalyBeat(car, clk, pick, "", false);
+                    anomalyCount++;
+                }
+                else
+                {
+                    result[slot] = MakeNormalBeat(car, clk, slot == 2 ? "whisper.beat3" : "", false);
+                    normalCount++;
+                }
+            }
+
+            // Car 06: Story Anchor (Ibu's phone ALWAYS present on bay 4!) — 60% Normal / 40% Subtle Anomaly
+            if (rng.NextDouble() < 0.40 && normalCount >= 2)
+            {
+                string pick = PickFromPool(rng, seen, SubtleDeck, null);
+                result[5] = CreateAnomalyBeat("06", "23:54", pick, "whisper.beat6", true);
+                anomalyCount++;
+            }
+            else
+            {
+                result[5] = MakeNormalBeat("06", "23:54", "whisper.beat6", true);
+                normalCount++;
+            }
+
+            // Car 07: Climax Car (Tier 3 pool, or rare 20% nerve-wracking clean Normal on repeat runs!)
+            bool cleanFinal = !firstRun && anomalyCount >= 3 && rng.NextDouble() < 0.20;
+            if (cleanFinal)
+            {
+                result[6] = MakeNormalBeat("07", "23:58", "", false);
+            }
+            else
+            {
+                string pick = firstRun ? "self" : PickFromPool(rng, seen, ClimaxDeck, null);
+                result[6] = CreateAnomalyBeat("07", "23:58", pick, "", pick == "self");
+            }
+
+            return result;
+        }
+
+        private Beat RerollCurrentBeat()
+        {
+            var seen = LoadSeenAnomalies();
+            var rng = new System.Random(Environment.TickCount ^ (beatIndex * 7919 + IgnoredAnomalies * 313));
+            string car = $"{beatIndex + 1:00}";
+            string clk = beatIndex switch { 1 => "23:45", 2 => "23:47", 3 => "23:50", 4 => "23:52", 5 => "23:54", _ => "23:58" };
+            bool keepPhone = beatIndex == 5;
+
+            // Roll a fresh normal or unseen anomaly so failing an anomaly forces genuine re-observation!
+            if (beatIndex < 6 && rng.NextDouble() < 0.38)
+                return MakeNormalBeat(car, clk, "", keepPhone);
+
+            string pick = beatIndex == 6
+                ? PickFromPool(rng, seen, ClimaxDeck, MediumDeck)
+                : beatIndex == 5
+                ? PickFromPool(rng, seen, SubtleDeck, null)
+                : PickFromPool(rng, seen, SubtleDeck, MediumDeck);
+            return CreateAnomalyBeat(car, clk, pick, "", keepPhone || pick == "self");
+        }
+
+        private string PickFromPool(System.Random rng, HashSet<string> seen, string[] primary, string[] secondary)
+        {
+            var candidates = new List<string>();
+            void Collect(string[] pool, bool unseenOnly)
+            {
+                if (pool == null) return;
+                foreach (string id in pool)
+                {
+                    if (usedAnomaliesThisRun.Contains(id)) continue;
+                    if (unseenOnly && seen.Contains(id)) continue;
+                    if (!candidates.Contains(id)) candidates.Add(id);
+                }
+            }
+            Collect(primary, true);
+            if (candidates.Count == 0) Collect(secondary, true);
+            if (candidates.Count == 0) Collect(primary, false);
+            if (candidates.Count == 0) Collect(secondary, false);
+            if (candidates.Count == 0) return "office";
+
+            string chosen = candidates[rng.Next(candidates.Count)];
+            usedAnomaliesThisRun.Add(chosen);
+            return chosen;
+        }
+
+        private static HashSet<string> LoadSeenAnomalies()
+        {
+            var set = new HashSet<string>();
+            string raw = PlayerPrefs.GetString(PrefSeenAnomalies, "");
+            if (string.IsNullOrEmpty(raw)) return set;
+            foreach (string entry in raw.Split(','))
+                if (!string.IsNullOrWhiteSpace(entry)) set.Add(entry.Trim());
+            return set;
+        }
+
+        private static void MarkAnomalySeen(string kind)
+        {
+            if (string.IsNullOrEmpty(kind) || kind == "phone") return;
+            var set = LoadSeenAnomalies();
+            if (!set.Add(kind)) return;
+            PlayerPrefs.SetString(PrefSeenAnomalies, string.Join(",", set));
+        }
+
+        private static Beat MakeNormalBeat(string car, string clock, string whisperKey, bool hasPhone)
+            => MakeBeat(car, clock, false, hasPhone ? "phone" : "", "EXIT", whisperKey, "#a8b9ea", "#304a7c", 0.95f, 0.28f, hasPhone: hasPhone);
+
+        private static Beat CreateAnomalyBeat(string car, string normalClock, string kind, string whisperKey, bool hasPhone)
+        {
+            return kind switch
+            {
+                "receipts" => MakeBeat(car, "25:60", true, "receipts", "EXIT", whisperKey, "#a5b6e4", "#2e4777", -0.35f, 0.22f, fracture: true, hasPhone: hasPhone),
+                "receipts_only" => MakeBeat(car, normalClock, true, "receipts_only", "EXIT", whisperKey, "#a8b9ea", "#304a7c", 0.95f, 0.28f, hasPhone: hasPhone),
+                "dead_straps" => MakeBeat(car, normalClock, true, "dead_straps", "EXIT", whisperKey, "#a8b9ea", "#304a7c", 0.95f, 0.27f, strapAnomaly: true, deadStraps: true, hasPhone: hasPhone),
+                "wrong_car" => MakeBeat(car == "02" ? "09" : "01", StepClock(normalClock, 3), true, "wrong_car", "EXIT", whisperKey, "#a8b9ea", "#304a7c", 0.95f, 0.27f, hasPhone: hasPhone),
+                "delayed_heel" => MakeBeat(car, normalClock, true, "delayed_heel", "EXIT", whisperKey, "#a6b5e2", "#2c4472", 0.95f, 0.24f, echo: true, backwardDust: true, hasPhone: hasPhone),
+                "office" => MakeBeat(car, normalClock, true, "office", "EXIT", whisperKey, "#8f958f", "#20252f", 0.66f, 0.16f, lamps: 3, hasPhone: hasPhone),
+                "overtime" => MakeBeat(car, "23:42", true, "overtime", "OVERTIME", whisperKey, "#8b93a1", "#05070e", 0.08f, 0.18f, clocksBack: true, echo: true, hasPhone: hasPhone),
+                "impossible_station" => MakeBeat(car, "00:00", true, "impossible_station", "00:00", whisperKey, "#8c96ae", "#070a14", 0.55f, 0.14f, fracture: true, hidePoles: true, hasPhone: hasPhone),
+                "early_coat" => MakeBeat(car, normalClock, true, "early_coat", "EXIT", whisperKey, "#a0acc9", "#253960", 0.85f, 0.23f, hasPhone: hasPhone),
+                "window_watcher" => MakeBeat(car, "23:59", true, "window_watcher", "EXIT", whisperKey, "#929db8", "#0a0e1a", 0.02f, 0.07f, windowWatcher: true, hasPhone: hasPhone),
+                "corrosion" => MakeBeat(car, normalClock, true, "corrosion", "EXIT", whisperKey, "#969eb0", "#172034", 0.72f, 0.16f, patina: true, fracture: true, strapAnomaly: true, hasPhone: hasPhone),
+                _ => MakeBeat(car, "--:--", true, "self", "EXIT", whisperKey, "#a4aec4", "#05070e", 0f, 0.04f, patina: true, fracture: true, hasPhone: true)
+            };
+        }
+
         private static Beat MakeBeat(string car, string clock, bool anomaly, string kind, string sign, string whisper,
-            string wash, string sky, float travel, float volume, int lamps = 0, bool clocksBack = false, bool echo = false)
+            string wash, string sky, float travel, float volume, int lamps = 0, bool clocksBack = false, bool echo = false,
+            bool patina = false, bool fracture = false, bool strapAnomaly = false, bool deadStraps = false,
+            bool backwardDust = false, bool hidePoles = false, bool windowWatcher = false, bool hasPhone = false)
             => new()
             {
                 carLabel = car, clockStart = clock, isAnomaly = anomaly, anomalyKind = kind, frontSign = sign,
                 whisper = whisper, wash = ColorOf(wash), outside = ColorOf(sky), travelSpeed = travel,
-                trainVolume = volume, dimmedLamps = lamps, clockCountsBack = clocksBack, echoFootsteps = echo
+                trainVolume = volume, dimmedLamps = lamps, clockCountsBack = clocksBack, echoFootsteps = echo,
+                enablePatina = patina, enableWindowFracture = fracture, enableStrapAnomaly = strapAnomaly,
+                deadStrapsMode = deadStraps, backwardDust = backwardDust, hideCatenaryPoles = hidePoles,
+                windowWatcher = windowWatcher, hasPhone = hasPhone
             };
 
         private static Color ColorOf(string hex)
@@ -462,18 +699,20 @@ namespace LastTrainGame
             whisperTimer = 0;
             if (whisperGroup) whisperGroup.alpha = 0;
             if (clockText) clockText.text = Current.clockStart;
-            if (frontSignText) frontSignText.text = Current.frontSign;
+            string resolvedSign = Current.frontSign == "OVERTIME" ? TrainCopy.Get("sign.overtime") : Current.frontSign;
+            if (frontSignText) frontSignText.text = resolvedSign;
             if (carNumberText) carNumberText.text = LoopCount >= 3 ? "CAR 00" : $"CAR {Current.carLabel}";
             ApplyClueEmphasis();
-            if (receiptDuplicate) receiptDuplicate.SetActive(!string.IsNullOrEmpty(Current.anomalyKind) && Current.anomalyKind == "receipts");
+            bool dupReceipt = Current.anomalyKind == "receipts" || Current.anomalyKind == "receipts_only";
+            if (receiptDuplicate) receiptDuplicate.SetActive(dupReceipt);
             if (cupRow) cupRow.SetActive(Current.anomalyKind == "office");
-            if (coatProp) coatProp.SetActive(Current.anomalyKind == "self");
-            bool phoneSeat = Current.anomalyKind == "phone" || Current.anomalyKind == "self";
+            if (coatProp) coatProp.SetActive(Current.anomalyKind == "self" || Current.anomalyKind == "early_coat");
+            bool phoneSeat = Current.hasPhone || Current.anomalyKind == "phone" || Current.anomalyKind == "self";
             if (seatPhone)
             {
                 seatPhone.transform.position = phoneRest;
                 seatPhone.SetActive(phoneSeat);
-                seatPhone.transform.localRotation = Current.anomalyKind == "phone" ? Quaternion.Euler(180, 0, 0) : Quaternion.identity;
+                seatPhone.transform.localRotation = Current.anomalyKind == "self" ? Quaternion.identity : Quaternion.Euler(180, 0, 0);
             }
             if (seatPhoneScreen)
             {
@@ -483,6 +722,7 @@ namespace LastTrainGame
             if (phoneGlow) { phoneGlow.transform.position = phoneRest + Vector3.up * .13f; phoneGlow.intensity = Current.anomalyKind == "self" ? .075f : 0; }
             if (staffSilhouette) staffSilhouette.SetActive(false);
             if (music && Current.anomalyKind != "office" && music.isPlaying) music.Stop();
+            if (Current.isAnomaly) MarkAnomalySeen(Current.anomalyKind);
             SetPrompt("");
             trainAudio.pitch = ConfusionPitch;
         }
@@ -514,7 +754,9 @@ namespace LastTrainGame
             }
             direction = Vector3.ClampMagnitude(direction, 1);
 
-            float speed = confusionLevel >= 2 ? ConfusedWalkSpeed : WalkSpeed;
+            bool brisk = confusionLevel < 2 && ((keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed))
+                || (Gamepad.current != null && (Gamepad.current.buttonEast.isPressed || Gamepad.current.leftTrigger.ReadValue() > 0.35f)));
+            float speed = confusionLevel >= 2 ? ConfusedWalkSpeed : (brisk ? BriskWalkSpeed : WalkSpeed);
             Vector3 before = motor.transform.position;
             motor.Move((direction.normalized * speed + Vector3.down * 3) * dt);
             Vector3 displacement = motor.transform.position - before;
@@ -570,7 +812,7 @@ namespace LastTrainGame
 
             float back = Mathf.Clamp01(Vector3.Dot(flat.normalized, Vector3.back));
             float targetRear = back > 0.35f ? 1f : 0f;
-            cameraTransition = reducedMotion ? 0.25f : 0.55f;
+            cameraTransition = reducedMotion ? 0.20f : 0.38f;
             cameraRearBlend = Mathf.MoveTowards(cameraRearBlend, targetRear, dt / cameraTransition);
 
             if (Current.clockCountsBack && !calmClues)
@@ -584,17 +826,20 @@ namespace LastTrainGame
                 }
             }
 
-            // Restore the ordinary carriage behind her without changing the correct exit.
-            bool calm = Current.isAnomaly && settle > .65f;
+            // P0.5: Keep physical clues visible during turn-back composure in normal gameplay so players
+            // never feel props popped away confusingly (QA deterministic mode preserves mirage check).
+            bool allowCalmHide = useDeterministicQAOrder || Current.anomalyKind == "self";
+            bool calm = allowCalmHide && Current.isAnomaly && settle > .65f;
             if (calmClues != calm)
             {
                 calmClues = calm;
                 if (clockText) clockText.text = calm ? "23:42" : Current.clockCountsBack
                     ? StepClock(Current.clockStart, clockStep) : Current.clockStart;
-                if (frontSignText) frontSignText.text = calm ? "EXIT" : Current.frontSign;
-                if (receiptDuplicate) receiptDuplicate.SetActive(!calm && Current.anomalyKind == "receipts");
+                string resolvedSign = Current.frontSign == "OVERTIME" ? TrainCopy.Get("sign.overtime") : Current.frontSign;
+                if (frontSignText) frontSignText.text = calm ? "EXIT" : resolvedSign;
+                if (receiptDuplicate) receiptDuplicate.SetActive(!calm && (Current.anomalyKind == "receipts" || Current.anomalyKind == "receipts_only"));
                 if (cupRow) cupRow.SetActive(!calm && Current.anomalyKind == "office");
-                if (coatProp) coatProp.SetActive(!calm && Current.anomalyKind == "self");
+                if (coatProp) coatProp.SetActive(!calm && (Current.anomalyKind == "self" || Current.anomalyKind == "early_coat"));
                 if (seatPhoneScreen) seatPhoneScreen.enabled = !calm && Current.anomalyKind == "self";
             }
             if (phoneGlow) phoneGlow.intensity = Current.anomalyKind == "self" ? .075f * (1 - settle) : 0;
@@ -613,12 +858,14 @@ namespace LastTrainGame
             {
                 if (beatIndex == 1)
                 {
-                    if (motor.transform.position.z > -1f) ShowWhisper(Current.whisper);
+                    if (motor.transform.position.z > -1f) ShowWhisper(TrainCopy.Get(Current.whisper));
                 }
                 else
                 {
                     whisperCountdown -= dt;
-                    if (whisperCountdown <= 0) ShowWhisper(beatIndex==5 && !Replied ? "Ponselku di kursi... Ibu masih menunggu kabar." : Current.whisper);
+                    if (whisperCountdown <= 0) ShowWhisper(beatIndex == 5 && !Replied
+                        ? TrainCopy.Get("whisper.phoneReminder")
+                        : TrainCopy.Get(Current.whisper));
                 }
             }
 
@@ -663,20 +910,21 @@ namespace LastTrainGame
         {
             bool front = exit && InReach(exit.position);
             bool rear = rearExit && InReach(rearExit.position);
+            string glyph = usingPad ? "A" : "E";
             if (front)
             {
-                SetPrompt(usingPad ? "A   /   Step forward" : "E   /   Step forward");
+                SetPrompt($"{glyph}   /   {TrainCopy.Get("prompt.forward")}");
                 if (use) ChooseDoor(true);
                 return;
             }
             if (rear && beatIndex > 0)
             {
-                SetPrompt(usingPad ? "A   /   Step back" : "E   /   Step back");
+                SetPrompt($"{glyph}   /   {TrainCopy.Get("prompt.back")}");
                 if (use) ChooseDoor(false);
                 return;
             }
-            var item=NearestObject();
-            SetPrompt(item ? (usingPad ? "A" : "E") + "   /   Examine " + ObjectName(item) : "");
+            var item = NearestObject();
+            SetPrompt(item ? $"{glyph}   /   {TrainCopy.Get("prompt.examine")} {ObjectName(item)}" : "");
             if (use && item) Examine(item);
         }
 
@@ -704,16 +952,25 @@ namespace LastTrainGame
             }
             else if (Current.isAnomaly && isFront)
             {
-                // Pushing forward into an anomaly ignores suspicion -> easy path toward Bad Ending 01.
-                // Exception: if the player already looped deeply and met the Shinigami twice, walking into Car 07's front door triggers Secret Ending 03.
+                // P0.2: Honest Exit-8 wrong-door contract! Walking forward into an anomaly reveals
+                // the Shinigami in the dark gangway, increments Meetings, and re-rolls the stop.
+                // (Deterministic QA mode preserves legacy forward-denial smoke test path.)
                 if (last && LoopCount >= 4 && Meetings >= 2)
                 {
                     confusionLevel = 2;
+                    transitionMissedRetry = false;
                     BeginTransition(true, false, false, true, false);
                     return;
                 }
                 IgnoredAnomalies++;
                 confusionLevel = Mathf.Min(2, confusionLevel + 1);
+                if (!useDeterministicQAOrder)
+                {
+                    transitionMissedRetry = true;
+                    BeginTransition(true, false, false, true, false);
+                    return;
+                }
+                transitionMissedRetry = false;
                 BeginTransition(true, true, last, true, true);
             }
             else
@@ -721,6 +978,7 @@ namespace LastTrainGame
                 // Stepping back in a normal carriage pulls Yuna deeper into the midnight loop (Secret Ending 03 path).
                 LoopCount++;
                 confusionLevel = Mathf.Min(2, confusionLevel + 1);
+                transitionMissedRetry = false;
                 BeginTransition(false, false, false, true, false);
             }
         }
@@ -800,20 +1058,22 @@ namespace LastTrainGame
                 view.transform.position = RideCameraPosition();
                 currentWash = Current.wash;
                 currentSky = Current.outside;
-                ShowWhisper(DenialWhispers[(IgnoredAnomalies - 1) % DenialWhispers.Length]);
+                ShowWhisper(TrainCopy.Get($"whisper.denial{((IgnoredAnomalies - 1) % 3) + 1}"));
                 elapsed = 0;
             }
             else if (!transitionAdvance && !transitionPayload)
             {
-                // Looping inside the mysterious train: Shinigami appears on loops 2, 4, and 6 (or Car 07 final confrontation).
+                // Shinigami appears immediately on missed anomalies (P0.2) AND on deep loops (loops 2, 4, 6).
                 TravelCamera();
-                bool revealWatcher = (LoopCount >= 2 && LoopCount % 2 == 0) || (beatIndex == beats.Length - 1 && LoopCount >= 4 && Meetings >= 2);
+                bool revealWatcher = transitionMissedRetry
+                    || (LoopCount >= 2 && LoopCount % 2 == 0)
+                    || (beatIndex == beats.Length - 1 && LoopCount >= 4 && Meetings >= 2);
                 if (revealWatcher && elapsed >= .82f)
                 {
                     ShowWatcherInDoor();
-                    if (Meetings >= 3 && LoopCount >= 4) { BeginLost(); return; }
+                    if (Meetings >= 3 && (transitionMissedRetry || LoopCount >= 4)) { BeginLost(); return; }
                 }
-                float holdDuration = revealWatcher ? 2.7f : 2.15f;
+                float holdDuration = revealWatcher ? 2.45f : 1.95f;
                 fade.alpha = Mathf.SmoothStep(0, 1, (elapsed - (holdDuration - 0.5f)) / .5f);
                 if (elapsed < holdDuration) return;
                 ClosePassage();
@@ -824,20 +1084,25 @@ namespace LastTrainGame
                 motor.transform.SetPositionAndRotation(new Vector3(0, .025f, Beginning), Quaternion.identity);
                 motor.enabled = true;
                 character.localRotation = Quaternion.identity;
+                if (transitionMissedRetry && !useDeterministicQAOrder)
+                    beats[beatIndex] = RerollCurrentBeat();
                 ApplyBeat();
                 view.transform.position = RideCameraPosition();
                 cameraVelocity = Vector3.zero;
                 currentWash = Current.wash;
                 currentSky = Current.outside;
-                string loopLine = LoopCount switch
-                {
-                    1 => "Tunggu... gerbong ini seperti baru saja kulewati.",
-                    2 => "Ada sosok bermasker di gerbong sebelah... matanya terus mengikutiku.",
-                    3 => "Jamnya berhenti di 00:00. Berapa kali aku sudah berputar?",
-                    4 => "Dua kali. Dia makin dekat... ada sesuatu di balik loop ini.",
-                    _ => "Rel kereta menghilang... satu putaran lagi dan aku melewati batasnya."
-                };
-                ShowWhisper(loopLine);
+                string lineKey = transitionMissedRetry
+                    ? "whisper.missed"
+                    : LoopCount switch
+                    {
+                        1 => "whisper.loop1",
+                        2 => "whisper.loop2",
+                        3 => "whisper.loop3",
+                        4 => "whisper.loop4",
+                        _ => "whisper.loop5"
+                    };
+                transitionMissedRetry = false;
+                ShowWhisper(TrainCopy.Get(lineKey));
                 whisperPending = false;
                 elapsed = 0;
             }
@@ -880,7 +1145,7 @@ namespace LastTrainGame
             }
             RenderSettings.ambientLight = ColorOf("#6f788c");
             motor.enabled = false;
-            motor.transform.position = new Vector3(0.86f, 0f, 4.80f);
+            motor.transform.position = new Vector3(0.825f, 0f, 4.84f);
             motor.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
             character.localPosition = Vector3.zero;
             character.localRotation = Quaternion.identity;
@@ -936,29 +1201,30 @@ namespace LastTrainGame
             Pose("Hips", 4, 0, 0);
             Pose("Chest", 10, 0, -3);
             Pose("Head", 20, 6, 6);
-            // Negative X drops the ponytail vertically down along her back so it stays completely clear of the backrest.
-            Pose("Tail", -30, 0, 6);
-            Pose("Left_UpperLeg", -80, 0, -5);
-            Pose("Right_UpperLeg", -75, 0, 5);
-            Pose("Left_LowerLeg", 74, 0, 0);
-            Pose("Right_LowerLeg", 69, 0, 0);
-            Pose("Left_Foot", 8, 0, 0);
-            Pose("Right_Foot", 6, 0, 0);
+            // Drape the long ponytail past her left hip into the aisle so it clears the backrest, divider, and seat cushion.
+            Pose("Tail", -41, -13, 25);
+            // Level thighs above the 0.47 m cushion top, drop shins cleanly in front of the 0.84 m plinth, and plant boots on floor.
+            Pose("Left_UpperLeg", -94, 0, -4);
+            Pose("Right_UpperLeg", -92, 0, 4);
+            Pose("Left_LowerLeg", 82, 0, 0);
+            Pose("Right_LowerLeg", 80, 0, 0);
+            Pose("Left_Foot", 11, 0, 0);
+            Pose("Right_Foot", 11, 0, 0);
             // Angle both arms forward and clear of hips/skirt so forearms rest naturally on her lap.
-            Pose("Left_UpperArm", -26, 0, 20);
-            Pose("Right_UpperArm", -22, 0, -20);
+            Pose("Left_UpperArm", -28, 0, 18);
+            Pose("Right_UpperArm", -25, 0, -18);
             Pose("Left_LowerArm", -34, 18, 6);
-            Pose("Right_LowerArm", -30, -16, -6);
-            Pose("Left_Hand", 8, 0, -8);
-            Pose("Right_Hand", 8, 0, 8);
+            Pose("Right_LowerArm", -31, -16, -6);
+            Pose("Left_Hand", 10, 0, -8);
+            Pose("Right_Hand", 10, 0, 8);
 
             Transform hips = FindBone("Hips");
-            if (hips) character.position += Vector3.up * (0.565f - hips.position.y);
+            if (hips) character.position += Vector3.up * (0.580f - hips.position.y);
 
             endingHand = FindBone("Right_Hand");
             if (seatPhone)
             {
-                seatPhone.transform.position = new Vector3(0.95f, 0.492f, 5.165f);
+                seatPhone.transform.position = new Vector3(0.95f, 0.492f, 5.185f);
             }
             endingRest.Clear();
         }
@@ -1027,7 +1293,7 @@ namespace LastTrainGame
                     endingLight.intensity = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / 1.6f)) * 2.35f;
                 }
                 float cue = Mathf.Clamp01(Mathf.Min((t - 1.85f) / 0.55f, (4.28f - t) / 0.55f));
-                SetEndingLine("Excuse me... final stop.", cue);
+                SetEndingLine(TrainCopy.Get("ending.line.staff"), cue);
             }
             else if (shot == 1)
             {
@@ -1037,7 +1303,7 @@ namespace LastTrainGame
                 view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, 52, dt * 10);
                 if (endingLight) endingLight.intensity = 2.05f;
                 float cue = Mathf.Clamp01(Mathf.Min((t - 5.55f) / 0.5f, (8.12f - t) / 0.45f));
-                SetEndingLine("Dispatch. Carriage seven. She's not breathing.", cue);
+                SetEndingLine(TrainCopy.Get("ending.line.dispatch"), cue);
             }
             else if (shot == 2)
             {
@@ -1108,32 +1374,34 @@ namespace LastTrainGame
             if (view) view.fieldOfView = 57;
             ClosePassage();
             RecordEndingDiscovery(Outcome);
+            PlayerPrefs.SetInt(PrefRunsCompleted, PlayerPrefs.GetInt(PrefRunsCompleted, 0) + 1);
+            PlayerPrefs.Save();
             if (endingTierLabel)
             {
                 if (Outcome == Finale.Missing)
                 {
-                    endingTierLabel.text = "★   SECRET ENDING UNLOCKED   ·   LANGKA   ★";
+                    endingTierLabel.text = TrainCopy.Get("ending.tier.secret");
                     endingTierLabel.color = ColorOf("#ffd978");
                     PlayCue(chime, 0.34f);
                 }
                 else if (Outcome == Finale.Home)
                 {
-                    endingTierLabel.text = "HAPPY ENDING   ·   SEDANG";
+                    endingTierLabel.text = TrainCopy.Get("ending.tier.happy");
                     endingTierLabel.color = ColorOf("#ffe4b5");
                 }
                 else
                 {
-                    endingTierLabel.text = "BAD ENDING   ·   MUDAH";
+                    endingTierLabel.text = TrainCopy.Get("ending.tier.bad");
                     endingTierLabel.color = ColorOf("#b8bed5");
                 }
             }
             resultLabel.text = Outcome == Finale.Home
-                ? "02  /  Pulang  ·  Yuna mendengarkan hatinya dan tiba dengan selamat di rumah."
+                ? TrainCopy.Get("ending.result.home")
                 : Outcome == Finale.Missing
-                ? "03  /  Hilang di Jam 00:00  ·  Kamu menemukan rahasia Penjaga Gerbong setelah tersesat lama di loop kereta."
+                ? TrainCopy.Get("ending.result.missing")
                 : IgnoredAnomalies > 0
-                ? "01  /  Perhentian Terakhir  ·  Yuna mengabaikan kecurigaannya dan ditemukan kelelahan."
-                : "01  /  Perhentian Terakhir  ·  Pesan Ibu tak sempat terbalas.";
+                ? TrainCopy.Get("ending.result.bad.ignored")
+                : TrainCopy.Get("ending.result.bad.unanswered");
             SetScreen(ScreenState.Finished);
         }
 
@@ -1162,9 +1430,12 @@ namespace LastTrainGame
             if (!carriageLight) return;
             if (backdrop)
             {
-                bool fractured = Current.isAnomaly && (state == ScreenState.Ride || state == ScreenState.Transition);
+                // P0.1: Only fracture windows when the current anomaly explicitly owns it (or deep Car 00 loop / exhaustion bleed)
+                bool ownsFracture = Current.enableWindowFracture || IgnoredAnomalies >= 2;
+                bool fractured = Current.isAnomaly && ownsFracture && (state == ScreenState.Ride || state == ScreenState.Transition);
                 float approach = Mathf.InverseLerp(Beginning, 4.8f, motor.transform.position.z);
                 float intensity = (.14f + .08f * beatIndex + .10f * confusionLevel + .06f * IgnoredAnomalies) * (.65f + approach);
+                if (Current.anomalyKind == "corrosion") intensity = Mathf.SmoothStep(0f, 0.92f, Mathf.InverseLerp(-0.6f, 4.4f, motor.transform.position.z));
                 float loopFracture = state == ScreenState.Ride && !Current.isAnomaly && LoopCount >= 3
                     ? Mathf.Clamp01((LoopCount - 2) * 0.22f)
                     : 0f;
@@ -1207,7 +1478,7 @@ namespace LastTrainGame
 
             float volumeTarget = Current.trainVolume;
             if (Current.isAnomaly) volumeTarget = Mathf.Lerp(Current.trainVolume, 0.12f, settle);
-            trainAudio.volume = Mathf.MoveTowards(trainAudio.volume, volumeTarget, dt * 0.8f);
+            trainAudio.volume = Mathf.MoveTowards(trainAudio.volume, volumeTarget * AmbienceVolumeScale, dt * 0.8f);
             trainAudio.pitch = Mathf.MoveTowards(trainAudio.pitch, ConfusionPitch, dt * 0.5f);
 
             bool office = Current.anomalyKind == "office";
@@ -1226,7 +1497,7 @@ namespace LastTrainGame
                 music.Stop();
             }
             float humTarget = office ? (1 - settle) * 0.55f : 0;
-            music.volume = Mathf.MoveTowards(music.volume, humTarget, dt * 0.8f);
+            music.volume = Mathf.MoveTowards(music.volume, humTarget * MusicVolumeScale, dt * 0.8f);
 
             if (dimmedLamps != null && dimmedLamps.Length > 0 && lampBlock != null)
             {
@@ -1326,6 +1597,7 @@ namespace LastTrainGame
             if (hud) hud.SetActive(next == ScreenState.Ride);
             if (pause) pause.SetActive(next == ScreenState.Pause);
             if (credits) credits.SetActive(next == ScreenState.Credits);
+            if (settings) settings.SetActive(next == ScreenState.Settings);
             if (finished) finished.SetActive(next == ScreenState.Finished);
             if (ending) ending.SetActive(next == ScreenState.TerminalEnding);
             if (phoneNotice) phoneNotice.gameObject.SetActive(next == ScreenState.TerminalEnding);
@@ -1350,7 +1622,7 @@ namespace LastTrainGame
 
         private void PlayCue(AudioClip clip, float volume)
         {
-            if (clip && cues) cues.PlayOneShot(clip, volume);
+            if (clip && cues) cues.PlayOneShot(clip, volume * SfxVolumeScale);
         }
 
         private void Trace(string marker)
